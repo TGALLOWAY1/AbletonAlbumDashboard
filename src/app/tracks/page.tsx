@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Plus } from "lucide-react";
+import { ReorderableTrackList } from "@/components/reorderable-track-list";
 import { TrackCard } from "@/components/track-card";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -56,7 +57,7 @@ export default async function AllTracksPage({
         <div>
           <h1 className="text-3xl font-semibold tracking-tight">Tracks</h1>
           <p className="mt-1 text-muted-foreground">
-            Library view — beyond the active five.
+            Library view — reorder each group to keep priority tracks on top.
           </p>
         </div>
         <Button asChild>
@@ -140,11 +141,15 @@ export default async function AllTracksPage({
                   {STATUS_LABELS[s] ?? s}
                   <Badge variant="default">{grouped.get(s)?.length ?? 0}</Badge>
                 </h2>
-                <div className="flex flex-col gap-3">
-                  {grouped.get(s)?.map((t) => (
-                    <TrackCard key={t.id} track={t} />
-                  ))}
-                </div>
+                <ReorderableTrackList
+                  key={(grouped.get(s) ?? []).map((track) => track.id).join(":")}
+                  tracks={(grouped.get(s) ?? []).map((track) => ({
+                    id: track.id,
+                    name: track.name,
+                    card: <TrackCard track={track} />,
+                  }))}
+                  status={s as (typeof TRACK_STATUSES)[number]}
+                />
               </section>
             ))}
         </div>

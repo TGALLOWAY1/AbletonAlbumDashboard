@@ -192,6 +192,7 @@ export async function getAllTracks(): Promise<TrackWithDetails[]> {
     .from("tracks")
     .select("*")
     .eq("owner_id", OWNER_ID)
+    .order("sort_order", { ascending: true })
     .order("created_at", { ascending: false });
   if (error) throw error;
   return attachDetails(data ?? []);

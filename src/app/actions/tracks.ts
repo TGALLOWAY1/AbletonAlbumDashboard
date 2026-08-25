@@ -13,6 +13,7 @@ import {
   revalidateAlbumSurfaces,
   revalidateTrackSurfaces,
 } from "@/lib/revalidate-track";
+import { mergeVisibleTrackOrder } from "@/lib/track-order";
 
 const optionalTrimmed = z
   .string()
@@ -316,4 +317,48 @@ export async function updateNotes(id: string, notes: string) {
     .eq("id", id);
   if (error) throw error;
   revalidateTrackSurfaces(id);
+}
+
+const reorderTracksSchema = z.object({
+  status: z.enum(TRACK_STATUSES),
+  ids: z.array(z.string().uuid()).min(1),
+});
+
+export async function reorderTracks(status: string, ids: string[]) {
+  const parsed = reorderTracksSchema.parse({ status, ids });
+  if (new Set(parsed.ids).size !== parsed.ids.length) {
+    throw new Error("Track order contains duplicate ids.");
+  }
+
+  const supabase = getServerSupabase();
+  const { data: existing, error: readError } = await supabase
+    .from("tracks")
+    .select("id")
+    .eq("owner_id", OWNER_ID)
+    .eq("status", parsed.status)
+    .order("sort_order", { ascending: true })
+    .order("created_at", { ascending: false });
+  if (readError) throw readError;
+
+  const existingIds = (existing ?? []).map((track) => track.id);
+  const existingIdSet = new Set(existingIds);
+  if (parsed.ids.some((id) => !existingIdSet.has(id))) {
+    throw new Error("One or more tracks are not in this status group.");
+  }
+
+  const mergedIds = mergeVisibleTrackOrder(existingIds, parsed.ids);
+  const results = await Promise.all(
+    mergedIds.map((id, index) =>
+      supabase
+        .from("tracks")
+        .update({ sort_order: index })
+        .eq("owner_id", OWNER_ID)
+        .eq("status", parsed.status)
+        .eq("id", id),
+    ),
+  );
+  const updateError = results.find((result) => result.error)?.error;
+  if (updateError) throw updateError;
+
+  revalidateTrackSurfaces(parsed.ids[0]);
 }
