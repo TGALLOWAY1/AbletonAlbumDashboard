@@ -9,6 +9,7 @@ import {
   Library,
   ListMusic,
   Settings,
+  SlidersHorizontal,
   type LucideIcon,
 } from "lucide-react";
 
@@ -23,6 +24,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/albums", label: "Albums", icon: Disc3 },
   { href: "/tracks", label: "Tracks", icon: ListMusic },
   { href: "/library", label: "Library", icon: Library },
+  { href: "/macromap", label: "MacroMap", icon: SlidersHorizontal },
   { href: "/samples", label: "Samples", icon: AudioLines },
   { href: "/calendar", label: "Calendar", icon: Calendar },
   { href: "/analytics", label: "Progress", icon: BarChart3 },

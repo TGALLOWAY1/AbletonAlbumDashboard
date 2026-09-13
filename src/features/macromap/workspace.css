@@ -1,0 +1,62 @@
+.mm { --mm-bg:#e6e5e0; --mm-panel:#f3f2ed; --mm-muted:#deded7; --mm-text:#232522; --mm-secondary:#62655f; --mm-border:#b8bbb3; --mm-accent:#ae662e; --mm-wash:#ead7bd; color:var(--mm-text); font-size:14px; line-height:1.5; color-scheme:light; }
+.mm h1 { font-size:27px; font-weight:700; letter-spacing:-1px; line-height:1.1; }
+.mm h2 { font-size:18px; font-weight:650; letter-spacing:-.3px; }
+.mm h3 { font-size:14px; font-weight:650; }
+.mm button, .mm input, .mm select, .mm textarea { font:inherit; }
+.mm button { cursor:pointer; }
+.mm button:disabled { cursor:default; opacity:.45; }
+.mm :focus-visible { outline:2px solid var(--mm-accent); outline-offset:3px; }
+.mm-header { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; border-bottom:1px solid var(--mm-border); padding:0 0 18px; margin-bottom:20px; }
+.mm-brand { display:flex; gap:12px; align-items:center; }
+.mm-eyebrow { font-size:10px; text-transform:uppercase; letter-spacing:1.8px; color:var(--mm-secondary); margin:5px 0; }
+.mm-row { display:flex; align-items:center; gap:8px; }
+.mm-wrap { flex-wrap:wrap; }
+.mm-action { display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:44px; padding:8px 13px; background:var(--mm-panel); border:1px solid var(--mm-border); border-radius:5px; white-space:normal; }
+.mm-action:hover { background:var(--mm-muted); }
+.mm-primary { background:var(--mm-wash); border-color:#bb8b60; font-weight:600; }
+.mm-primary:hover { background:#dfc4a0; }
+.mm-save { color:var(--mm-secondary); font-size:11px; }
+.mm-segment { display:flex; padding:3px; border:1px solid var(--mm-border); border-radius:5px; background:var(--mm-muted); }
+.mm-segment button { padding:7px 15px; min-height:38px; border-radius:3px; }
+.mm-segment button[aria-pressed=true] { background:var(--mm-panel); box-shadow:0 1px 2px #0001; }
+.mm-section-head { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:14px; }
+.mm-help { font-size:12px; color:var(--mm-secondary); margin:8px 0 12px; }
+.mm-panel { background:var(--mm-panel); border:1px solid var(--mm-border); border-radius:7px; padding:16px; margin-bottom:16px; min-width:0; }
+.mm-empty { border:1px dashed var(--mm-border); border-radius:7px; background:var(--mm-panel); display:flex; flex-direction:column; align-items:center; text-align:center; justify-content:center; min-height:320px; padding:32px 16px; gap:16px; margin:20px 0; }
+.mm-empty p { max-width:380px; color:var(--mm-secondary); }
+.mm-empty-small { min-height:170px; }
+.mm-library { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,430px),1fr)); gap:16px; }
+.mm-rack-open { text-align:left; width:100%; margin-bottom:14px; }
+.mm-rack-bar { display:flex; align-items:center; gap:12px; margin-bottom:18px; }
+.mm-rack-title { flex:1; min-width:0; overflow-wrap:anywhere; }
+.mm-grid { display:grid; grid-template-columns:repeat(8,minmax(0,1fr)); gap:5px; }
+.mm-cell { display:flex; flex-direction:column; align-items:center; min-width:0; padding:7px 3px; border:1px solid var(--mm-border); border-radius:4px; background:#e9e8e2; touch-action:manipulation; }
+.mm-cell:hover { background:var(--mm-muted); }
+.mm-cell.mm-selected { background:var(--mm-wash); border-color:var(--mm-accent); }
+.mm-cell.mm-drop { outline:3px solid var(--mm-accent); }
+.mm-slot { align-self:flex-start; padding-left:3px; font-size:11px; font-variant-numeric:tabular-nums; color:var(--mm-secondary); }
+.mm-macro-name { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-transform:uppercase; font-size:11px; font-weight:550; margin-top:3px; }
+.mm-knob { width:100%; max-width:64px; }
+.mm-knob-large { width:120px; min-width:90px; max-width:150px; }
+.mm-value { font-size:11px; font-variant-numeric:tabular-nums; }
+.mm-grid-compact .mm-knob { max-width:37px; }
+.mm-grid-compact { margin-bottom:12px; }
+.mm-inspector { max-width:700px; }
+.mm-field { display:flex; flex-direction:column; gap:5px; min-width:0; flex:1; margin:0 0 12px; }
+.mm-field>span { font-size:12px; font-weight:550; }
+.mm-field input:not([type=range]), .mm-field textarea, .mm-field select { border:1px solid var(--mm-border); border-radius:4px; background:#faf9f5; color:var(--mm-text); min-width:0; width:100%; min-height:44px; padding:9px 10px; }
+.mm-field textarea { min-height:80px; resize:vertical; }
+.mm-field input[type=range] { width:100%; min-height:44px; accent-color:var(--mm-accent); }
+.mm-macro-focus { display:grid; grid-template-columns:120px minmax(0,1fr); gap:18px; align-items:center; }
+.mm-inspector form { margin-bottom:16px; }
+.mm details { margin:12px 0; }
+.mm summary { cursor:pointer; min-height:40px; padding:8px 0; }
+.mm-tag { font-size:10px; padding:3px 7px; border:1px solid var(--mm-border); border-radius:3px; color:var(--mm-secondary); white-space:nowrap; }
+.mm-preview-editor { max-width:500px; margin:auto; }
+.mm-preview-editor>.mm-knob { display:block; margin:auto; }
+.mm-modal { background:var(--mm-panel); border-color:var(--mm-border); }
+.mm-warning { padding:12px; border:1px solid #aa7944; background:#f0dfc5; margin:12px 0; border-radius:4px; overflow-wrap:anywhere; }
+.mm-warning .mm-row { flex-wrap:wrap; margin-top:10px; }
+.mm-workspace { min-width:0; }
+body:has(.mm-workspace) main { background:#e6e5e0; }
+@media(max-width:767px) { body:has(.mm-workspace) main { padding:14px 8px 90px; } .mm-header { padding:0 5px 14px; margin-bottom:14px; gap:10px; } .mm-header>.mm-row { width:100%; justify-content:space-between; } .mm-panel { padding:10px; } .mm-grid { gap:3px; } .mm-cell { padding:5px 1px; } .mm-macro-name { font-size:8px; } .mm-slot,.mm-value { font-size:10px; } .mm-rack-bar { gap:7px; flex-wrap:wrap; } .mm-rack-title h2 { font-size:17px; } .mm-rack-title .mm-eyebrow { font-size:9px; letter-spacing:.7px; } .mm-rack-bar .mm-action { padding:8px; } .mm-macro-focus { grid-template-columns:80px minmax(0,1fr); gap:10px; } .mm-knob-large { width:80px; min-width:70px; } .mm-preview-editor .mm-knob-large { width:150px; } .mm-eyebrow { letter-spacing:1.3px; } }
