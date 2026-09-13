@@ -209,15 +209,18 @@ export default function MacroMapWorkspace() {
           </button>
         </p>
       )}
-      <TransferControls
-        racks={rack ? [rack] : store.library.racks}
-        load={store.loadAsset}
-        restore={(staged) =>
-          store.execute((lib) => {
-            lib.racks.push(...staged.library.racks);
-          }, staged.assets)
-        }
-      />
+      <details className="mm-transfer-menu" open={!rack}>
+        <summary>Backup &amp; import</summary>
+        <TransferControls
+          racks={rack ? [rack] : store.library.racks}
+          load={store.loadAsset}
+          restore={(staged) =>
+            store.execute((lib) => {
+              lib.racks.push(...staged.library.racks);
+            }, staged.assets)
+          }
+        />
+      </details>
       <fieldset
         disabled={store.busy || !store.ready || !!store.error}
         className="mm-workspace"

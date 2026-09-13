@@ -14,6 +14,7 @@ export function useReorderGesture(
 ) {
   const drag = useRef<{
     id: string;
+    pointerId: number;
     root: Element;
     x: number;
     y: number;
@@ -35,7 +36,7 @@ export function useReorderGesture(
   }, []);
   function locate(e: PointerEvent<HTMLElement>) {
     const current = drag.current;
-    if (!current) return;
+    if (!current || current.pointerId !== e.pointerId) return;
     if (Math.hypot(e.clientX - current.x, e.clientY - current.y) > 6)
       current.moved = true;
     const node = document
@@ -53,10 +54,11 @@ export function useReorderGesture(
       style: { touchAction: "none" },
       onPointerDown: (e: PointerEvent<HTMLElement>) => {
         const root = e.currentTarget.closest("[data-mm-reorder]");
-        if (!root || !e.isPrimary || e.button !== 0) return;
+        if (!root || !e.isPrimary || e.button !== 0 || drag.current) return;
         suppressClick.current = false;
         drag.current = {
           id,
+          pointerId: e.pointerId,
           root,
           x: e.clientX,
           y: e.clientY,
@@ -67,6 +69,7 @@ export function useReorderGesture(
       },
       onPointerMove: locate,
       onPointerUp: (e: PointerEvent<HTMLElement>) => {
+        if (drag.current?.pointerId !== e.pointerId) return;
         locate(e);
         const current = drag.current;
         drag.current = null;
@@ -76,7 +79,13 @@ export function useReorderGesture(
           if (current.target !== null) drop(current.id, current.target);
         }
       },
-      onPointerCancel: () => {
+      onPointerCancel: (e: PointerEvent<HTMLElement>) => {
+        if (drag.current?.pointerId !== e.pointerId) return;
+        drag.current = null;
+        setOver(null);
+      },
+      onLostPointerCapture: (e: PointerEvent<HTMLElement>) => {
+        if (drag.current?.pointerId !== e.pointerId) return;
         drag.current = null;
         setOver(null);
       },

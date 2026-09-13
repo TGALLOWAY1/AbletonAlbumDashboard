@@ -1,5 +1,15 @@
-import { type Rack, macroLabel, parameterFor } from "./model";
+import { type Rack, type Device, macroLabel, parameterFor } from "./model";
 import { endpointText, mappingWarnings } from "./mapping-domain";
+function configurationText(d: Device) {
+  return (
+    Object.entries(d.config)
+      .map(
+        ([key, value]) =>
+          `${d.definition.configurations.find((c) => c.key === key)?.label ?? key}: ${value}`,
+      )
+      .join("; ") || "Not specified"
+  );
+}
 export function buildSteps(r: Rack) {
   const chain = {
     key: "chain",
@@ -7,7 +17,7 @@ export function buildSteps(r: Rack) {
     detail: r.deviceOrder
       .map((id, i) => {
         const d = r.devices.find((d) => d.id === id)!;
-        return `${i + 1}. ${d.nickname} — ${d.definition.vendor} ${d.definition.product} / ${d.definition.revision}; planned ${d.enabled ? "enabled" : "bypassed"}; ${JSON.stringify(d.config)}; ${d.notes}`;
+        return `${i + 1}. ${d.nickname} — ${d.definition.vendor} ${d.definition.product} / ${d.definition.revision}; planned ${d.enabled ? "enabled" : "bypassed"}; configuration: ${configurationText(d)}${d.notes ? `; ${d.notes}` : ""}`;
       })
       .join("\n"),
     warnings: [] as string[],
@@ -19,7 +29,7 @@ export function buildSteps(r: Rack) {
       return {
         key: `mapping:${m.id}`,
         label: macroLabel(r, m.macroId),
-        detail: `${d.nickname} / ${p.group} / ${p.name}\nAt macro minimum: ${endpointText(p, m.minimum)}\nAt macro maximum: ${endpointText(p, m.maximum)}\nDefinition: ${d.definition.vendor} ${d.definition.product} ${d.definition.revision}; ${d.definition.versionScope}\nConfiguration: ${JSON.stringify(d.config)}\n${m.notes}`,
+        detail: `${d.nickname} / ${p.group} / ${p.name}\nAt macro minimum: ${endpointText(p, m.minimum)}\nAt macro maximum: ${endpointText(p, m.maximum)}\nDefinition: ${d.definition.vendor} ${d.definition.product} ${d.definition.revision}; ${d.definition.versionScope}\nConfiguration: ${configurationText(d)}\n${m.notes}`,
         warnings: mappingWarnings(r, m),
       };
     }),
