@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
+import { FeatureLink as Link } from "@/components/feature-link";
 import { usePathname } from "next/navigation";
 import { AudioLines, Menu } from "lucide-react";
 import {

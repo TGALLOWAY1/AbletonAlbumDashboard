@@ -1,5 +1,5 @@
 import { AudioLines } from "lucide-react";
-import Link from "next/link";
+import { FeatureLink as Link } from "@/components/feature-link";
 import { MobileNavDrawer } from "@/components/mobile/mobile-nav-drawer";
 
 export function MobileHeader() {

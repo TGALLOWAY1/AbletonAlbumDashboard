@@ -50,6 +50,8 @@ export const MOBILE_NAV_TABS: MobileNavTab[] = [
 export function MobileBottomNav() {
   const pathname = usePathname() ?? "/";
 
+  if (pathname.startsWith("/macromap")) return null;
+
   return (
     <nav
       className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-surface pb-[env(safe-area-inset-bottom)] shadow-[0_-1px_6px_rgba(0,0,0,0.04)] md:hidden"
