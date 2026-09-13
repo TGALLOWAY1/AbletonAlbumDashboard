@@ -138,3 +138,34 @@ supabase/
 The PRD's §9 "Future Features" list is deferred: AI suggestions, Ableton
 project integration, collaboration, smart pattern detection. Add real auth
 before exposing this beyond a single user.
+
+## MacroMap feature
+
+Open `/macromap` from the shared desktop or mobile menu. It is a local Ableton
+macro-layout designer within this dashboard. It starts with an empty library;
+“Load example rack” is optional. The feature uses IndexedDB and does not require
+Supabase credentials, an account, or an audio/Live connection.
+
+Use **Macros / Chain / Mappings / Build** to name and arrange sixteen controls,
+attach screenshot references, assign parameters, save variations, and export a
+manual build sheet. **Preview** changes visual values only. **Backup & import**
+contains the full ZIP backup and restoration workflow. JSON excludes image bytes.
+Save form edits before exporting. Local designs belong to the browser origin;
+export before changing browsers, hostnames, ports, or clearing site data.
+
+Retain the existing pnpm setup. Development: `pnpm dev`, then visit `/macromap`.
+The offline shell is enabled in production after the first successful online
+load; check “Local storage & offline access” for readiness. To reproduce the
+production browser checks with Chrome installed:
+
+```bash
+pnpm build
+pnpm start --hostname 127.0.0.1 --port 3013
+# In another terminal:
+MACROMAP_TEST_URL=http://127.0.0.1:3013 pnpm test:macromap:e2e
+```
+
+See [execution plan](docs/EXECUTION_PLAN.md), [catalog evidence and gaps](docs/CATALOG_STATUS.md),
+and [QA report and screenshots](docs/qa/macromap/QA_REPORT.md). Original handoff
+material is preserved in `docs/macromap/`; its standalone-app assumptions are
+superseded by this dashboard integration.

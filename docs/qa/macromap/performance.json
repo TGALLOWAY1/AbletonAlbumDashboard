@@ -1,0 +1,25 @@
+{
+  "browser": "153.0.8010.36",
+  "platform": "darwin arm64",
+  "cpu": "Apple M1 Max",
+  "cpus": 10,
+  "memoryGB": 64,
+  "runtime": "v24.12.0",
+  "viewport": {
+    "width": 390,
+    "height": 844
+  },
+  "fixture": {
+    "macros": 16,
+    "devices": 20,
+    "mappings": 150,
+    "images": 20,
+    "imageBytes": 58660
+  },
+  "timings": {
+    "chainMs": 180.46804200000042,
+    "mappingsMs": 81.28162499999962,
+    "tenPreviewEditsMs": 334.44316699999763
+  },
+  "limitations": "Single local Chrome run; elapsed automation time includes browser round trips. Not a physical iPhone benchmark."
+}
