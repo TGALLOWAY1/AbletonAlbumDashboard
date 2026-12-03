@@ -102,6 +102,13 @@ import {
  */
 
 type Draft = {
+  /**
+   * Which draft this is, for the lifetime of the page. A save is slow and
+   * the draft can be replaced while it is in flight (Duplicate, a switch);
+   * its result must land on the draft that asked, or the copy would inherit
+   * the original's row id and the next Save would overwrite the original.
+   */
+  key: number;
   /** null until the layout has a row. */
   id: string | null;
   name: string;
@@ -111,8 +118,11 @@ type Draft = {
   updatedAt: string | null;
 };
 
+let nextDraftKey = 1;
+
 function draftFromSaved(layout: SavedPadLayout): Draft {
   return {
+    key: nextDraftKey++,
     id: layout.id,
     name: layout.name,
     history: createHistory(layout.layout),
@@ -122,7 +132,14 @@ function draftFromSaved(layout: SavedPadLayout): Draft {
 }
 
 function newDraft(name: string, doc: PadLayoutDoc = emptyPadLayout()): Draft {
-  return { id: null, name, history: createHistory(doc), saved: null, updatedAt: null };
+  return {
+    key: nextDraftKey++,
+    id: null,
+    name,
+    history: createHistory(doc),
+    saved: null,
+    updatedAt: null,
+  };
 }
 
 type DialogState =
@@ -175,6 +192,10 @@ export function PadDesigner({
   const rootRef = React.useRef<HTMLDivElement>(null);
   const nameInputRef = React.useRef<HTMLInputElement>(null);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
+  const draftKeyRef = React.useRef(draft.key);
+  React.useEffect(() => {
+    draftKeyRef.current = draft.key;
+  }, [draft.key]);
 
   const doc = draft.history.present;
   const docJson = React.useMemo(() => JSON.stringify(doc), [doc]);
@@ -324,6 +345,7 @@ export function PadDesigner({
   const save = async (force = false): Promise<boolean> => {
     if (saving) return false;
     const snapshot = { name: draft.name, json: docJson };
+    const key = draft.key;
     setSaving(true);
     const result = await savePadLayout({
       id: draft.id,
@@ -333,6 +355,15 @@ export function PadDesigner({
       force,
     });
     setSaving(false);
+    // The draft was replaced while the save was in flight. Whatever came
+    // back belongs to a draft that is no longer on screen: the row is saved
+    // (the refreshed list shows it), and this draft must not take its id.
+    const current = draftKeyRef.current === key;
+    if (!current) {
+      if (result.error) toast(`“${snapshot.name}” was not saved. ${result.error}`);
+      else toast(`Saved “${snapshot.name}”.`);
+      return !result.error;
+    }
     if (result.conflict) {
       setDialog({
         kind: "confirm",
@@ -350,12 +381,11 @@ export function PadDesigner({
       return false;
     }
     const created = draft.id === null;
-    setDraft((d) => ({
-      ...d,
-      id: result.id!,
-      saved: snapshot,
-      updatedAt: result.updatedAt ?? d.updatedAt,
-    }));
+    setDraft((d) =>
+      d.key === key
+        ? { ...d, id: result.id!, saved: snapshot, updatedAt: result.updatedAt ?? d.updatedAt }
+        : d,
+    );
     if (created) setUrl(result.id);
     toast(`Saved “${snapshot.name}”.`);
     return true;
