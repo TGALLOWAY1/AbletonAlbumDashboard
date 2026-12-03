@@ -244,3 +244,29 @@ body {
     @slot;
   }
 }
+
+/*
+ * The Pad Layout Designer (/pad-layouts) is a dark, Ableton-like workspace
+ * inside the cream app. Rather than restyle every shared control for it, the
+ * workspace redefines the theme's colour variables on its own root: Tailwind's
+ * colour utilities read those variables where they apply, so `Button`,
+ * `Input` and plain `border-border` / `bg-surface` markup turn dark inside
+ * `.pad-studio` with no class changes — the trick the touch-screen form-field
+ * rule above plays with `--text-sm`. The neutrals are PushFlow's panel scale.
+ * Dialogs and menus are portalled to <body>, so they keep the app's own theme.
+ */
+.pad-studio {
+  --color-background: #131313;
+  --color-foreground: #e9e6e4;
+  --color-surface: #1c1b1b;
+  --color-surface-2: #2a2929;
+  --color-border: #3a393d;
+  --color-muted: #232222;
+  --color-muted-foreground: #a3a3ad;
+  --color-primary: #ffb95f;
+  --color-primary-foreground: #1d1304;
+  --color-ring: #ffb95f;
+  background: var(--color-background);
+  color: var(--color-foreground);
+  color-scheme: dark;
+}

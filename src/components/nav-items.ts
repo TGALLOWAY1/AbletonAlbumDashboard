@@ -1,5 +1,6 @@
 import {
   BookOpen,
+  Grid3x3,
   Home,
   LayoutTemplate,
   Library,
@@ -19,6 +20,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/", label: "Home", icon: Home },
   { href: "/tracks", label: "Tracks", icon: ListMusic },
   { href: "/session-starters", label: "Session Starters", icon: PanelsTopLeft },
+  { href: "/pad-layouts", label: "Pad Layouts", icon: Grid3x3 },
   { href: "/library", label: "Library", icon: Library },
   { href: "/templates", label: "Templates", icon: LayoutTemplate },
   { href: "/resources", label: "Resources", icon: BookOpen },

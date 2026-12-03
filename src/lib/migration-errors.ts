@@ -166,3 +166,8 @@ export const MIGRATION_0038_MISSING_MESSAGE =
   "This needs supabase/migrations/0038_dashboard_layouts.sql applied to your " +
   "Supabase project — dashboard layouts have nowhere to save yet. Run it, " +
   "then try again.";
+
+export const MIGRATION_0039_MISSING_MESSAGE =
+  "This needs supabase/migrations/0039_pad_layouts.sql applied to your " +
+  "Supabase project — pad layouts have nowhere to save yet. Run it, then " +
+  "try again. (Export JSON keeps a copy in the meantime.)";

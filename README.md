@@ -10,6 +10,10 @@ open first.
 
 ## Features (V1)
 
+- **Pad Layout Designer** (`/pad-layouts`) — design reusable Push 64 Pads
+  performance layouts on an interactive 8×8 grid and read off where each
+  instrument goes in Live's 128-cell Drum Rack. Saved layouts, undo/redo, and
+  JSON, PNG and CSV export. Needs migration `0039_pad_layouts.sql` to save.
 - **Session Starters** — a searchable, filterable gallery of editable creative
   workflows with custom visuals, TikTok inspiration, filming guidance, tracked
   sessions and lightweight wrap-ups. See [setup and architecture](docs/session-starters.md).

@@ -128,6 +128,36 @@ export type Database = {
         };
         Relationships: [];
       };
+      pad_layouts: {
+        Row: {
+          created_at: string;
+          id: string;
+          layout: Json;
+          name: string;
+          owner_id: string;
+          sort_order: number;
+          updated_at: string;
+        };
+        Insert: {
+          created_at?: string;
+          id?: string;
+          layout: Json;
+          name: string;
+          owner_id: string;
+          sort_order?: number;
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          id?: string;
+          layout?: Json;
+          name?: string;
+          owner_id?: string;
+          sort_order?: number;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
       session_recurrences: {
         Row: {
           active_from: string;
