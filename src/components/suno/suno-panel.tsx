@@ -42,7 +42,9 @@ import { getBrowserSupabase } from "@/lib/supabase/browser";
 import {
   AUDIO_ACCEPT,
   audioContentType,
+  audioUploadBody,
   audioUploadErrorMessage,
+  bounceLabelFromFileName,
 } from "@/lib/audio-upload";
 import { MAX_CANDIDATES_PER_EXPERIMENT, type SunoExperimentStatus } from "@/lib/suno";
 import { useToast } from "@/components/toast";
@@ -201,13 +203,13 @@ function ExperimentView({
         const supabase = getBrowserSupabase();
         const { error } = await supabase.storage
           .from("track-audio")
-          .upload(key, file, { contentType });
+          .upload(key, audioUploadBody(file, contentType), { contentType });
         if (error) throw new Error(audioUploadErrorMessage(error, contentType));
         const duration = await readAudioDuration(file);
         await addSunoCandidate({
           experimentId: experiment.id,
           trackId: meta.trackId,
-          label: file.name.replace(/\.[^.]+$/, ""),
+          label: bounceLabelFromFileName(file.name),
           storagePath: key,
           durationSeconds: duration,
         });

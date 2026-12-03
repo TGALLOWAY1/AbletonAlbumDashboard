@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { deleteVersion } from "@/app/actions/versions";
 import {
+  AUDIO_PLAYBACK_FAILED_MESSAGE,
   formatDuration,
   useWaveform,
 } from "@/components/audio/use-waveform";
@@ -27,10 +28,11 @@ export function VersionItem({
   /** Optional per-row affordance (e.g. "Get Suno variations"). */
   sunoAction?: React.ReactNode;
 }) {
-  const { containerRef, ready, playing, duration, toggle } = useWaveform(
-    version.storage_path,
-    version.duration_seconds,
-  );
+  const { containerRef, ready, failed, playing, duration, toggle } =
+    useWaveform(
+      version.storage_path,
+      version.duration_seconds,
+    );
   const [pending, start] = useTransition();
   const { toast } = useToast();
 
@@ -73,7 +75,12 @@ export function VersionItem({
             {formatDuration(duration)}
           </div>
         </div>
-        <div ref={containerRef} className="mt-1 w-full" />
+        <div ref={containerRef} className="mt-1 w-full" hidden={failed} />
+        {failed && (
+          <p role="status" className="mt-1 text-xs text-muted-foreground">
+            {AUDIO_PLAYBACK_FAILED_MESSAGE}
+          </p>
+        )}
       </div>
       {sunoAction}
       {showDelete && (
