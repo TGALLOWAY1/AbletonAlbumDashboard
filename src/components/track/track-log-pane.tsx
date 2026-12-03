@@ -27,6 +27,7 @@ import {
   AUDIO_ACCEPT,
   AUDIO_FORMAT_HINT,
   audioContentType,
+  audioUploadBody,
   audioUploadErrorMessage,
 } from "@/lib/audio-upload";
 import { addVersionRecord } from "@/app/actions/versions";
@@ -183,7 +184,7 @@ export function TrackLogPane({
       const supabase = getBrowserSupabase();
       const { error } = await supabase.storage
         .from("track-audio")
-        .upload(key, file, { contentType });
+        .upload(key, audioUploadBody(file, contentType), { contentType });
       if (error) throw new Error(audioUploadErrorMessage(error, contentType));
 
       const duration = await readAudioDuration(file);

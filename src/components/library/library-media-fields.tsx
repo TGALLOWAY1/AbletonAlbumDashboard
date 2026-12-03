@@ -5,6 +5,7 @@ import { ImageIcon, Loader2, Music, X } from "lucide-react";
 import { useToast } from "@/components/toast";
 import {
   audioContentType,
+  audioUploadBody,
   audioUploadErrorMessage,
 } from "@/lib/audio-upload";
 import { prepareImageUpload } from "@/lib/image-downscale";
@@ -147,7 +148,10 @@ function UploadField({
         ? audioContentType(file)
         : prepared.contentType || undefined;
       const key = libraryObjectKey(folder, `upload.${prepared.extension}`);
-      const { error } = await supabase.storage.from(bucket).upload(key, prepared.body, {
+      const body = audio
+        ? audioUploadBody(prepared.body, contentType!)
+        : prepared.body;
+      const { error } = await supabase.storage.from(bucket).upload(key, body, {
         contentType,
         // Keys are unique per upload, so every object here is immutable.
         cacheControl: "31536000",

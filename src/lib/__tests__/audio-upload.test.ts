@@ -7,6 +7,7 @@ import {
   AUDIO_UPLOAD_MIME_TYPES,
   FALLBACK_AUDIO_CONTENT_TYPE,
   audioContentType,
+  audioUploadBody,
   audioUploadErrorMessage,
 } from "@/lib/audio-upload";
 import { MIGRATION_0029_MISSING_MESSAGE } from "@/lib/migration-errors";
@@ -148,5 +149,33 @@ describe("0029 migration ↔ src/lib sync", () => {
   it("widens both audio buckets", () => {
     expect(MIGRATION).toContain("'track-audio'");
     expect(MIGRATION).toContain("'library-previews'");
+  });
+});
+
+describe("audioUploadBody", () => {
+  // storage-js sends a File as a multipart part and ignores the `contentType`
+  // option for it, so the type has to be on the body itself. Without this
+  // every .m4a was stored as the browser's `audio/x-m4a`.
+  it("relabels the file with the canonical type, bytes untouched", async () => {
+    const file = new File([new Uint8Array([1, 2, 3, 4])], "bounce.m4a", {
+      type: "audio/x-m4a",
+    });
+    const body = audioUploadBody(file, audioContentType(file));
+    expect(body.type).toBe("audio/mp4");
+    expect(new Uint8Array(await body.arrayBuffer())).toEqual(
+      new Uint8Array([1, 2, 3, 4]),
+    );
+  });
+
+  it("gives a type to a file the picker handed over without one", () => {
+    const file = new File([new Uint8Array(8)], "bounce.wav", { type: "" });
+    expect(audioUploadBody(file, audioContentType(file)).type).toBe("audio/wav");
+  });
+
+  it("passes a correctly typed file through as is", () => {
+    const file = new File([new Uint8Array(8)], "bounce.mp3", {
+      type: "audio/mpeg",
+    });
+    expect(audioUploadBody(file, "audio/mpeg")).toBe(file);
   });
 });

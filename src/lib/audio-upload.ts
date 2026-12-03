@@ -110,6 +110,23 @@ export function audioContentType(file: { name: string; type?: string }): string 
 }
 
 /**
+ * The body to hand `storage.upload()` for a picked audio file: the same bytes,
+ * re-labelled with `contentType`.
+ *
+ * The `contentType` upload option alone does nothing here. storage-js sends a
+ * Blob or File as a multipart form part, and a form part's content type is the
+ * Blob's own `type` — the option is only read for raw bodies. So passing the
+ * File straight through stored whatever the browser called it (`audio/x-m4a`
+ * for every .m4a, an empty type from iCloud) no matter what
+ * `audioContentType` had worked out. `slice` relabels without copying.
+ */
+export function audioUploadBody(file: Blob, contentType: string): Blob {
+  return file.type === contentType
+    ? file
+    : file.slice(0, file.size, contentType);
+}
+
+/**
  * Turn a Storage upload failure into something actionable. Storage reports a
  * disallowed content type and an oversized object with messages written for an
  * API client, and the migration that widens the allowlist is applied

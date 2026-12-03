@@ -22,6 +22,7 @@ import {
   unkeepCandidate,
 } from "@/app/actions/suno-experiments";
 import {
+  AUDIO_PLAYBACK_FAILED_MESSAGE,
   formatDuration,
   useWaveform,
 } from "@/components/audio/use-waveform";
@@ -65,10 +66,11 @@ export function SunoCandidateItem({
   hasKeeper: boolean;
 }) {
   const version = candidate.version;
-  const { containerRef, ready, playing, duration, toggle } = useWaveform(
-    version?.storage_path ?? "",
-    version?.duration_seconds ?? null,
-  );
+  const { containerRef, ready, failed, playing, duration, toggle } =
+    useWaveform(
+      version?.storage_path ?? "",
+      version?.duration_seconds ?? null,
+    );
   const [pending, start] = useTransition();
   const [dialog, setDialog] = useState<"keep" | "mine" | "reject" | null>(null);
   const [note, setNote] = useState("");
@@ -175,7 +177,12 @@ export function SunoCandidateItem({
               {formatDuration(duration)}
             </div>
           </div>
-          <div ref={containerRef} className="mt-1 w-full" />
+          <div ref={containerRef} className="mt-1 w-full" hidden={failed} />
+          {failed && (
+            <p role="status" className="mt-1 text-xs text-muted-foreground">
+              {AUDIO_PLAYBACK_FAILED_MESSAGE}
+            </p>
+          )}
         </div>
       </div>
 

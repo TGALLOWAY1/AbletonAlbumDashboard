@@ -42,6 +42,7 @@ import { getBrowserSupabase } from "@/lib/supabase/browser";
 import {
   AUDIO_ACCEPT,
   audioContentType,
+  audioUploadBody,
   audioUploadErrorMessage,
 } from "@/lib/audio-upload";
 import { MAX_CANDIDATES_PER_EXPERIMENT, type SunoExperimentStatus } from "@/lib/suno";
@@ -201,7 +202,7 @@ function ExperimentView({
         const supabase = getBrowserSupabase();
         const { error } = await supabase.storage
           .from("track-audio")
-          .upload(key, file, { contentType });
+          .upload(key, audioUploadBody(file, contentType), { contentType });
         if (error) throw new Error(audioUploadErrorMessage(error, contentType));
         const duration = await readAudioDuration(file);
         await addSunoCandidate({
