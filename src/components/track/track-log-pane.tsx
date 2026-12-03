@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useOptimistic, useState, useTransition } from "react";
+import { useMemo, useOptimistic, useRef, useState, useTransition } from "react";
 import { format } from "date-fns";
 import ReactMarkdown from "react-markdown";
 import {
@@ -26,9 +26,11 @@ import { getBrowserSupabase } from "@/lib/supabase/browser";
 import {
   AUDIO_ACCEPT,
   AUDIO_FORMAT_HINT,
+  BOUNCE_LABEL_MAX_LENGTH,
   audioContentType,
   audioUploadBody,
   audioUploadErrorMessage,
+  bounceLabelFromFileName,
 } from "@/lib/audio-upload";
 import { addVersionRecord } from "@/app/actions/versions";
 import {
@@ -100,6 +102,7 @@ export function TrackLogPane({
   const [filter, setFilter] = useState<Filter>("all");
   const [label, setLabel] = useState("");
   const [file, setFile] = useState<File | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [uploading, setUploading] = useState(false);
   const [sunoSourceId, setSunoSourceId] = useState<string | null>(null);
   const { toast } = useToast();
@@ -173,7 +176,7 @@ export function TrackLogPane({
 
   const upload = async () => {
     if (!file) return;
-    const finalLabel = label.trim() || file.name.replace(/\.[^.]+$/, "");
+    const finalLabel = label.trim() || bounceLabelFromFileName(file.name);
     const ext = file.name.split(".").pop() ?? "bin";
     const key = `${trackId}/${Date.now()}-${crypto.randomUUID()}.${ext}`;
     // Derived rather than taken from File.type: iCloud hands Safari files with
@@ -196,6 +199,8 @@ export function TrackLogPane({
       });
       setFile(null);
       setLabel("");
+      // The native picker keeps showing the last file unless it is cleared.
+      if (fileInputRef.current) fileInputRef.current.value = "";
     } catch (e) {
       toast((e as Error).message);
     } finally {
@@ -356,7 +361,9 @@ export function TrackLogPane({
           <div className="grid gap-2 lg:grid-cols-[1fr_auto]">
             <Input
               type="text"
-              placeholder="Label (e.g. v3_drop_test)"
+              placeholder="Label — defaults to the file's name"
+              aria-label="Bounce label"
+              maxLength={BOUNCE_LABEL_MAX_LENGTH}
               value={label}
               onChange={(e) => setLabel(e.target.value)}
               className={variant === "mobile" ? "h-11 text-base" : undefined}
@@ -364,7 +371,15 @@ export function TrackLogPane({
             <Input
               type="file"
               accept={AUDIO_ACCEPT}
-              onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+              ref={fileInputRef}
+              aria-label="Bounce audio file"
+              onChange={(e) => {
+                const picked = e.target.files?.[0] ?? null;
+                setFile(picked);
+                // The file's name is the label, shown in the field so it can
+                // still be edited. Cancelling the picker leaves it alone.
+                if (picked) setLabel(bounceLabelFromFileName(picked.name));
+              }}
               className={variant === "mobile" ? "h-11 text-base" : undefined}
             />
           </div>

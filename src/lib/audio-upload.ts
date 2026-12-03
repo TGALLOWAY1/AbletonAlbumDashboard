@@ -94,6 +94,25 @@ function extensionOf(name: string): string | null {
   return name.slice(dot + 1).toLowerCase();
 }
 
+/** The longest label `addVersionRecord` accepts. */
+export const BOUNCE_LABEL_MAX_LENGTH = 120;
+
+/**
+ * The label a picked bounce gets by default: the file's own name, minus the
+ * audio extension. Only an extension we recognise is dropped, so a name like
+ * "drop v2.1" keeps its ".1"; a name that is nothing but an extension is kept
+ * whole rather than turned into an empty label.
+ */
+export function bounceLabelFromFileName(name: string): string {
+  const trimmed = name.trim();
+  const ext = extensionOf(trimmed);
+  const base =
+    ext && ext in AUDIO_MIME_BY_EXTENSION
+      ? trimmed.slice(0, -(ext.length + 1)).trim()
+      : trimmed;
+  return (base || trimmed).slice(0, BOUNCE_LABEL_MAX_LENGTH).trim();
+}
+
 /**
  * The content type to upload a picked file under. Extension first (iOS gets
  * the filename right and the type wrong), the browser's own type second, and

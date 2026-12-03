@@ -44,6 +44,7 @@ import {
   audioContentType,
   audioUploadBody,
   audioUploadErrorMessage,
+  bounceLabelFromFileName,
 } from "@/lib/audio-upload";
 import { MAX_CANDIDATES_PER_EXPERIMENT, type SunoExperimentStatus } from "@/lib/suno";
 import { useToast } from "@/components/toast";
@@ -208,7 +209,7 @@ function ExperimentView({
         await addSunoCandidate({
           experimentId: experiment.id,
           trackId: meta.trackId,
-          label: file.name.replace(/\.[^.]+$/, ""),
+          label: bounceLabelFromFileName(file.name),
           storagePath: key,
           durationSeconds: duration,
         });

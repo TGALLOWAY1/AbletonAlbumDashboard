@@ -9,6 +9,7 @@ import {
   audioContentType,
   audioUploadBody,
   audioUploadErrorMessage,
+  bounceLabelFromFileName,
 } from "@/lib/audio-upload";
 import { MIGRATION_0029_MISSING_MESSAGE } from "@/lib/migration-errors";
 
@@ -177,5 +178,22 @@ describe("audioUploadBody", () => {
       type: "audio/mpeg",
     });
     expect(audioUploadBody(file, "audio/mpeg")).toBe(file);
+  });
+});
+
+describe("bounceLabelFromFileName", () => {
+  it("uses the file's name without its audio extension", () => {
+    expect(bounceLabelFromFileName("Night Drive v3.m4a")).toBe("Night Drive v3");
+    expect(bounceLabelFromFileName("mix_final.WAV")).toBe("mix_final");
+  });
+
+  it("keeps a dot that is part of the name, not an extension", () => {
+    expect(bounceLabelFromFileName("drop v2.1")).toBe("drop v2.1");
+    expect(bounceLabelFromFileName("drop v2.1.mp3")).toBe("drop v2.1");
+  });
+
+  it("never comes back empty or longer than the action accepts", () => {
+    expect(bounceLabelFromFileName(".wav")).toBe(".wav");
+    expect(bounceLabelFromFileName(`${"a".repeat(300)}.wav`)).toHaveLength(120);
   });
 });
