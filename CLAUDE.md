@@ -438,6 +438,56 @@ Rules that are easy to break:
   switcher. A failed read of the table shows the built-in **read-only** —
   saving over an unknown set of rows could bury the real ones.
 
+## Pad Layout Designer
+
+`/pad-layouts` plans a Push 64 Pads performance layout and shows where each
+instrument goes in a Drum Rack. It is a planning tool: no MIDI, no Live
+connection. One responsive route (not a track surface, so the parity rule's
+two routes do not apply), drawn dark by `.pad-studio` in `globals.css`, which
+redefines the theme's colour variables on its own root so the shared
+`Button`/`Input` turn dark inside it with no class changes.
+
+- **Assignments are keyed by MIDI note number (0–127), never by pad
+  position.** `PadLayoutDoc.pads[36]` is the cell at C1 whatever Push is
+  showing; `baseNote` is view state that travels with the layout. Scrolling
+  the range therefore cannot move, drop or duplicate anything.
+- **The Push grid and the Drum Rack are two drawings of one document**
+  (`pushView`, `rackView` in `src/lib/pad-layout/layout.ts`). There is no
+  syncing code to keep them in step, and selection, hover and the clipboard
+  are in note numbers too — selecting a rack cell *is* selecting its pad.
+  Do not give either view state of its own about what a cell holds.
+- **Only `src/lib/pad-layout/mapping.ts` knows where a pad lands.** The
+  arrangement is data (`PUSH_64_PADS`: two 4-wide halves, rows of four,
+  halves 32 apart, base C1, 16-note pages, base up to 112), checked against
+  Ableton's own Push 1/2 control script but **not** against a Push 3 script
+  or hardware. Correct it there and nowhere else; `noteToPad` searches rather
+  than inverts so a new mapping needs no second formula. `padToNote` returns
+  null rather than an address outside 0–127, which is how the dead pads at
+  the top of the rack are drawn.
+- Note names follow Live (60 = C3, so 0 = C-2 and 127 = G8).
+- Rack pages are cut relative to the base note, as Live's are (its default
+  page starts at 36, not at a multiple of 16), so what Push shows is always
+  exactly four whole pages and the short pages sit at the ends of the rack.
+- Every edit in `layout.ts` is pure and **returns the same object when it
+  changed nothing**; `history.ts` (whole-document undo/redo) relies on that
+  to skip no-op steps.
+- A pad's colour is its category's unless one was chosen by hand
+  (`color: null` means "the category's"); picking a category clears the
+  override. Categories are a list in code with no check constraint.
+- Persistence copies the dashboard's: one row per named layout in
+  `pad_layouts` (migration 0039), the document stored whole, sanitized by
+  `readPadLayout` on the way in and out (never throws), and a save
+  conditional on the revision it was based on. The page edits a draft —
+  nothing is written until Save — and a layout with no row yet has
+  `id: null`; New, Duplicate and Import all make one. Without the table the
+  designer still opens and exports; saving names the file to run.
+- Drag is Pointer Events through `usePadDrag`; the drop target is whatever
+  element under the pointer carries `data-pad-note`, in either view. Pads are
+  `touch-action: none` only for a fine pointer — on a phone the grid is most
+  of the screen and must not trap the scroll, so touch swaps by cut and paste.
+- The PNG export is drawn on a canvas from the same two view models
+  (`export-image.ts`), not captured from the DOM.
+
 ## Feature parity rule (desktop ↔ mobile)
 
 **Any track-level user-facing feature on `/tracks/[id]` must also work on `/m/[trackId]`, and vice versa.** Add it to both pages in the same PR.
