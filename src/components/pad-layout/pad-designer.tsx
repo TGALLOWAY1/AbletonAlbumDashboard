@@ -1,5 +1,6 @@
 "use client";
 
+import { flushSync } from "react-dom";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -12,6 +13,7 @@ import {
   EyeOff,
   Redo2,
   Save,
+  SquareStack,
   Undo2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -188,6 +190,10 @@ export function PadDesigner({
   const [clipboard, setClipboard] = React.useState<PadClipboard | null>(null);
   const [dialog, setDialog] = React.useState<DialogState>(null);
   const [saving, setSaving] = React.useState(false);
+  /** Taps add to the selection — what Shift/⌘ do for a mouse. */
+  const [multi, setMulti] = React.useState(false);
+  /** Tap-to-move: the cell waiting for a destination. */
+  const [moveFrom, setMoveFrom] = React.useState<number | null>(null);
 
   const rootRef = React.useRef<HTMLDivElement>(null);
   const nameInputRef = React.useRef<HTMLInputElement>(null);
@@ -226,6 +232,13 @@ export function PadDesigner({
 
   const press = (note: number, mods: PadPressModifiers) => {
     setRenaming(null);
+    if (moveFrom !== null) {
+      const from = moveFrom;
+      setMoveFrom(null);
+      if (from !== note) apply((d) => swapNotes(d, from, note));
+      setSelection([note]);
+      return;
+    }
     if (mods.range && anchor !== null) {
       const a = noteToPad(anchor, doc.baseNote);
       const b = noteToPad(note, doc.baseNote);
@@ -247,33 +260,49 @@ export function PadDesigner({
       setSelection([...picked, anchor]);
       return;
     }
-    if (mods.toggle) {
+    if (mods.toggle || multi) {
       setSelection((s) => (s.includes(note) ? s.filter((n) => n !== note) : [...s, note]));
       return;
     }
     setSelection([note]);
   };
 
-  const { drag, bind } = usePadDrag({
-    onPress: press,
-    onDrop: (from, to) => {
-      apply((d) => swapNotes(d, from, to));
-      setSelection([to]);
-    },
-  });
-
   const startRename = (note: number) => {
-    setSelection([note]);
-    if (noteToPad(note, doc.baseNote)) {
+    // Committed before the field is looked up: the inspector's field is
+    // keyed by the selection, so a selection that changes after focus would
+    // swap the focused field for a fresh, unfocused one.
+    flushSync(() => setSelection([note]));
+    // With a mouse the name is typed on the pad. On a touch screen the pad
+    // is too small for a 16px field and would sit under the keyboard, so the
+    // inspector's field (directly below the grid there) takes it — focused
+    // in this same tap, or iOS will not raise the keyboard.
+    const onPad =
+      noteToPad(note, doc.baseNote) !== null &&
+      !window.matchMedia("(pointer: coarse)").matches;
+    if (onPad) {
       setRenaming(note);
+      return;
+    }
+    const field = nameInputRef.current;
+    if (field) {
+      field.focus();
+      field.select();
     } else {
-      // Off the grid there is no pad to type on; the inspector's field is it.
       requestAnimationFrame(() => {
         nameInputRef.current?.focus();
         nameInputRef.current?.select();
       });
     }
   };
+
+  const { drag, bind } = usePadDrag({
+    onPress: press,
+    onDoublePress: startRename,
+    onDrop: (from, to) => {
+      apply((d) => swapNotes(d, from, to));
+      setSelection([to]);
+    },
+  });
 
   const copySelection = (): boolean => {
     const copied = copyNotes(doc, selection);
@@ -339,6 +368,7 @@ export function PadDesigner({
     setDraft(next);
     setSelection([]);
     setRenaming(null);
+    setMoveFrom(null);
     setUrl(next.id);
   };
 
@@ -531,6 +561,7 @@ export function PadDesigner({
       } else if (key === "escape") {
         setSelection([]);
         setRenaming(null);
+        setMoveFrom(null);
       } else if (key === "f2" && anchor !== null) {
         handled();
         startRename(anchor);
@@ -718,7 +749,7 @@ export function PadDesigner({
 
       <div className="grid items-stretch gap-3 @3xl:grid-cols-[minmax(0,1fr)_15rem] @5xl:grid-cols-[minmax(0,1fr)_18rem_15rem]">
         {/* Push Layout */}
-        <section aria-label="Push Layout" className="order-1 rounded-xl border border-border bg-surface p-3">
+        <section aria-label="Push Layout" className="order-1 scroll-mt-20 rounded-xl border border-border bg-surface p-3">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2 pb-3">
             <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               Push Layout
@@ -730,9 +761,8 @@ export function PadDesigner({
               <RangeButton label="Down one row (4 notes)" onClick={() => shiftBase(-4)} disabled={!canShiftBaseNote(lowest, -4)}>
                 <ChevronDown className="h-4 w-4" />
               </RangeButton>
-              <span className="min-w-[8.5rem] px-1 text-center font-mono text-xs" aria-live="polite">
+              <span className="min-w-[5.5rem] px-1 text-center font-mono text-xs" aria-live="polite">
                 {midiNoteName(lowest)} – {midiNoteName(highest)}
-                <span className="text-muted-foreground"> · {lowest}–{highest}</span>
               </span>
               <RangeButton label="Up one row (4 notes)" onClick={() => shiftBase(4)} disabled={!canShiftBaseNote(lowest, 4)}>
                 <ChevronUp className="h-4 w-4" />
@@ -752,25 +782,57 @@ export function PadDesigner({
             </div>
             <button
               type="button"
+              aria-pressed={multi}
+              onClick={() => setMulti((v) => !v)}
+              className={cn(
+                "ml-auto hidden items-center gap-1.5 rounded-md border px-2 py-1 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:inline-flex",
+                multi
+                  ? "border-primary bg-primary text-primary-foreground"
+                  : "border-border text-muted-foreground",
+              )}
+            >
+              <SquareStack className="h-3.5 w-3.5" />
+              Select several
+            </button>
+            <button
+              type="button"
               aria-pressed={showLabels}
               onClick={() => setShowLabels((v) => !v)}
-              className="ml-auto inline-flex items-center gap-1.5 rounded-md border border-border px-2 py-1 text-xs text-muted-foreground outline-none hover:bg-surface-2 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+              className="ml-auto inline-flex items-center gap-1.5 rounded-md border border-border px-2 py-1 text-xs text-muted-foreground outline-none pointer-coarse:ml-0 hover:bg-surface-2 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
             >
               {showLabels ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
               Note labels
             </button>
           </div>
+          {moveFrom !== null && (
+            <p
+              role="status"
+              className="mb-3 flex items-center justify-between gap-2 rounded-lg border border-primary/60 bg-primary/10 px-3 py-2 text-sm"
+            >
+              <span>
+                Tap where{" "}
+                <strong>{doc.pads[moveFrom]?.name || midiNoteName(moveFrom)}</strong> should go.
+              </span>
+              <button
+                type="button"
+                className="font-medium text-primary underline-offset-2 hover:underline"
+                onClick={() => setMoveFrom(null)}
+              >
+                Cancel
+              </button>
+            </p>
+          )}
           <PushGrid
             grid={grid}
             selection={selectionSet}
             hovered={hovered?.note ?? null}
             dragFrom={drag?.from ?? null}
             dragOver={drag?.over ?? null}
+            moveFrom={moveFrom}
             showLabels={showLabels}
             renaming={renaming}
             bind={bind}
             onHover={(note) => setHovered(note === null ? null : { note, from: "push" })}
-            onStartRename={startRename}
             onRename={(note, name) => {
               apply((d) => renameNotes(d, [note], name));
               setRenaming(null);
@@ -783,24 +845,24 @@ export function PadDesigner({
         {/* Drum Rack */}
         <section
           aria-label="Drum Rack"
-          className="relative order-2 h-[30rem] rounded-xl border border-border bg-surface @3xl:order-3 @3xl:col-span-2 @5xl:order-2 @5xl:col-span-1 @5xl:h-auto @5xl:min-h-[26rem]"
+          className="order-3 rounded-xl border border-border bg-surface p-3 @3xl:relative @3xl:col-span-2 @3xl:h-[30rem] @3xl:p-0 @5xl:order-2 @5xl:col-span-1 @5xl:h-auto @5xl:min-h-[26rem]"
         >
-          <div className="absolute inset-3 flex flex-col">
+          <div className="flex flex-col @3xl:absolute @3xl:inset-3">
             <h2 className="pb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               Drum Rack <span className="font-normal normal-case tracking-normal">· 128 cells</span>
             </h2>
-            <div className="min-h-0 flex-1">
+            <div className="min-h-0 @3xl:flex-1">
               <DrumRack
                 blocks={blocks}
                 selection={selectionSet}
                 hovered={hovered?.note ?? null}
                 dragFrom={drag?.from ?? null}
                 dragOver={drag?.over ?? null}
+                moveFrom={moveFrom}
                 revealNote={hovered?.from === "push" ? hovered.note : null}
                 baseNote={doc.baseNote}
                 bind={bind}
                 onHover={(note) => setHovered(note === null ? null : { note, from: "rack" })}
-                onStartRename={startRename}
               />
             </div>
           </div>
@@ -809,7 +871,7 @@ export function PadDesigner({
         {/* Pad Inspector */}
         <section
           aria-label="Pad Inspector"
-          className="order-3 rounded-xl border border-border bg-surface p-3 @3xl:order-2 @5xl:order-3"
+          className="order-2 rounded-xl border border-border bg-surface p-3 @5xl:order-3"
         >
           <h2 className="pb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
             Pad Inspector
@@ -822,6 +884,15 @@ export function PadDesigner({
             onRename={(name) => apply((d) => renameNotes(d, selection, name))}
             onCategory={(category) => apply((d) => setCategory(d, selection, category))}
             onColor={(color) => apply((d) => setColor(d, selection, color))}
+            onMove={() => {
+              setMoveFrom(selection[0] ?? null);
+              // On a phone the grid may be off screen above the inspector;
+              // the next tap has to land on it.
+              const grid = rootRef.current?.querySelector('[aria-label="Push Layout"]');
+              if (grid && grid.getBoundingClientRect().top < 0) {
+                grid.scrollIntoView({ block: "start", behavior: "smooth" });
+              }
+            }}
             onCopy={copySelection}
             onCut={() => {
               if (copySelection()) apply((d) => clearNotes(d, selection));

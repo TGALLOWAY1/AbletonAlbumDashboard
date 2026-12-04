@@ -21,11 +21,11 @@ export function PushGrid({
   hovered,
   dragFrom,
   dragOver,
+  moveFrom,
   showLabels,
   renaming,
   bind,
   onHover,
-  onStartRename,
   onRename,
   onCancelRename,
 }: {
@@ -34,11 +34,12 @@ export function PushGrid({
   hovered: number | null;
   dragFrom: number | null;
   dragOver: number | null;
+  /** The pad waiting for a destination in tap-to-move, if any. */
+  moveFrom: number | null;
   showLabels: boolean;
   renaming: number | null;
   bind: PadBind;
   onHover: (note: number | null) => void;
-  onStartRename: (note: number) => void;
   onRename: (note: number, name: string) => void;
   onCancelRename: () => void;
 }) {
@@ -90,17 +91,16 @@ export function PushGrid({
                   data-pad-note={pad.note}
                   data-push-pad={pad.note}
                   aria-pressed={selected}
-                  aria-label={`${name || "Unassigned"}, ${pad.noteName}, MIDI note ${pad.note}`}
-                  title={`${name || "Unassigned"} · ${pad.noteName} · MIDI ${pad.note}`}
+                  aria-label={`${name || "Unassigned"}, ${pad.noteName}`}
+                  title={`${name || "Unassigned"} · ${pad.noteName}`}
                   tabIndex={selected || (selection.size === 0 && row === 7 && col === 0) ? 0 : -1}
                   {...bind(pad.note)}
-                  onDoubleClick={() => onStartRename(pad.note)}
-                  onPointerEnter={() => onHover(pad.note)}
+                  onPointerEnter={(e) => e.pointerType === "mouse" && onHover(pad.note)}
                   onPointerLeave={() => onHover(null)}
                   onFocus={() => onHover(pad.note)}
                   onBlur={() => onHover(null)}
                   className={cn(
-                    "flex h-full w-full select-none pointer-fine:touch-none flex-col justify-between overflow-hidden rounded-lg p-[7%] text-left transition-[transform,box-shadow,opacity] duration-100",
+                    "flex h-full w-full touch-manipulation select-none [-webkit-touch-callout:none] pointer-fine:touch-none flex-col justify-between overflow-hidden rounded-lg p-[7%] text-left transition-[transform,box-shadow,opacity] duration-100",
                     "outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#131313]",
                     assigned
                       ? "shadow-[inset_0_-3px_0_rgba(0,0,0,0.22),inset_0_1px_0_rgba(255,255,255,0.35)]"
@@ -109,6 +109,7 @@ export function PushGrid({
                     !selected && hovered === pad.note && "ring-2 ring-primary/80",
                     dragFrom === pad.note && "opacity-40",
                     dragOver === pad.note && dragFrom !== pad.note && "scale-[1.06] ring-2 ring-primary",
+                    moveFrom === pad.note && "animate-pulse ring-2 ring-primary",
                   )}
                   style={{ backgroundColor: pad.color, color: text }}
                 >
@@ -123,12 +124,11 @@ export function PushGrid({
                   {showLabels && (
                     <span
                       className={cn(
-                        "flex items-baseline justify-between gap-1 font-mono text-[clamp(9px,1.9cqw,12px)] leading-none",
+                        "font-mono text-[clamp(10px,2.1cqw,13px)] leading-none",
                         assigned ? "opacity-80" : "text-white/60",
                       )}
                     >
-                      <span>{pad.noteName}</span>
-                      <span>{pad.note}</span>
+                      {pad.noteName}
                     </span>
                   )}
                 </button>

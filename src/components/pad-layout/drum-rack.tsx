@@ -23,11 +23,11 @@ export function DrumRack({
   hovered,
   dragFrom,
   dragOver,
+  moveFrom,
   revealNote,
   baseNote,
   bind,
   onHover,
-  onStartRename,
 }: {
   /** Lowest page first (as `rackView` returns them). */
   blocks: RackBlockView[];
@@ -35,15 +35,16 @@ export function DrumRack({
   hovered: number | null;
   dragFrom: number | null;
   dragOver: number | null;
+  moveFrom: number | null;
   /** A cell to bring into view — the pad under the pointer on Push. */
   revealNote: number | null;
   /** When this changes the rack scrolls back to what Push is showing. */
   baseNote: number;
   bind: PadBind;
   onHover: (note: number | null) => void;
-  onStartRename: (note: number) => void;
 }) {
   const scroller = React.useRef<HTMLDivElement>(null);
+  const [showAll, setShowAll] = React.useState(false);
   const topFirst = React.useMemo(() => [...blocks].reverse(), [blocks]);
 
   /** Scroll inside the rack only — `scrollIntoView` would move the page too. */
@@ -111,13 +112,24 @@ export function DrumRack({
   };
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <div className="flex min-h-0 flex-col @3xl:h-full">
       <div className="flex items-center justify-between gap-2 pb-2">
         <p className="text-xs text-muted-foreground">
           <span className="mr-1.5 inline-block h-2.5 w-2.5 rounded-sm border border-primary align-[-1px]" />
           On Push now
         </p>
-        <div className="flex items-center gap-1">
+        {/* Narrow, the rack is as tall as its pages and the page scrolls —
+            a scroll box inside a scrolling page traps the thumb — so there
+            is nothing for these to scroll. */}
+        <button
+          type="button"
+          aria-pressed={showAll}
+          onClick={() => setShowAll((v) => !v)}
+          className="rounded-md border border-border px-2 py-1 text-xs text-muted-foreground outline-none hover:bg-surface-2 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring @3xl:hidden"
+        >
+          {showAll ? "Only what is on Push" : "Show all 128 cells"}
+        </button>
+        <div className="hidden items-center gap-1 @3xl:flex">
           <RackNavButton label="Scroll to higher notes" onClick={() => page(1)}>
             <ChevronUp className="h-4 w-4" />
           </RackNavButton>
@@ -130,10 +142,10 @@ export function DrumRack({
         </div>
       </div>
 
-      <div className="flex min-h-0 flex-1 gap-2">
+      <div className="flex min-h-0 gap-2 @3xl:flex-1">
         {/* Live's pad overview: every cell, four to a row, top note on top. */}
         <div
-          className="flex w-7 shrink-0 flex-col gap-px"
+          className="hidden w-7 shrink-0 flex-col gap-px @3xl:flex"
           role="group"
           aria-label="Drum Rack overview"
         >
@@ -169,7 +181,7 @@ export function DrumRack({
 
         <div
           ref={scroller}
-          className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain pr-1"
+          className="min-h-0 flex-1 space-y-3 @3xl:overflow-y-auto @3xl:overscroll-contain @3xl:pr-1"
           role="group"
           aria-label="Drum Rack cells"
         >
@@ -184,6 +196,7 @@ export function DrumRack({
                 data-on-push={block.onPush}
                 className={cn(
                   "rounded-lg p-1.5",
+                  !showAll && !block.rows.some((r) => r.some((c) => c.pad)) && "hidden @3xl:block",
                   block.onPush
                     ? "bg-white/[0.05] ring-1 ring-primary/60"
                     : "bg-white/[0.02] ring-1 ring-white/[0.06]",
@@ -192,7 +205,6 @@ export function DrumRack({
                 <header className="flex items-baseline justify-between px-0.5 pb-1 text-[11px] leading-none">
                   <span className="font-mono text-foreground/80">
                     {lowCell.noteName} – {highCell.noteName}
-                    <span className="text-muted-foreground"> · {block.low}–{block.high}</span>
                   </span>
                   {block.onPush && lowCell.pad && (
                     <span className="font-medium text-primary">
@@ -212,20 +224,20 @@ export function DrumRack({
                         data-pad-note={cell.note}
                         data-rack-cell={cell.note}
                         aria-pressed={selected}
-                        aria-label={`Drum Rack cell ${cell.noteName}, MIDI note ${cell.note}: ${name || "unassigned"}${cell.pad ? "" : ", not on Push at this range"}`}
-                        title={`${name || "Unassigned"} · ${cell.noteName} · MIDI ${cell.note}${cell.pad ? "" : " · not on Push at this range"}`}
-                        {...bind(cell.note, { mouseOnly: true })}
-                        onDoubleClick={() => onStartRename(cell.note)}
-                        onPointerEnter={() => onHover(cell.note)}
+                        aria-label={`Drum Rack cell ${cell.noteName}: ${name || "unassigned"}${cell.pad ? "" : ", not on Push at this range"}`}
+                        title={`${name || "Unassigned"} · ${cell.noteName}${cell.pad ? "" : " · not on Push at this range"}`}
+                        {...bind(cell.note)}
+                        onPointerEnter={(e) => e.pointerType === "mouse" && onHover(cell.note)}
                         onPointerLeave={() => onHover(null)}
                         className={cn(
-                          "flex h-9 min-w-0 select-none flex-col justify-between overflow-hidden rounded-[5px] px-1 py-[3px] text-left outline-none transition-[opacity,box-shadow] focus-visible:ring-2 focus-visible:ring-white",
+                          "flex h-10 min-w-0 touch-manipulation select-none [-webkit-touch-callout:none] flex-col justify-between overflow-hidden rounded-[5px] px-1 py-[3px] text-left outline-none transition-[opacity,box-shadow] focus-visible:ring-2 focus-visible:ring-white",
                           !assigned && "border border-white/[0.07]",
                           !cell.pad && "opacity-45 hover:opacity-90",
                           selected && "opacity-100 ring-2 ring-white",
                           !selected && hovered === cell.note && "opacity-100 ring-2 ring-primary",
                           dragFrom === cell.note && "opacity-30",
                           dragOver === cell.note && dragFrom !== cell.note && "opacity-100 ring-2 ring-primary",
+                          moveFrom === cell.note && "animate-pulse opacity-100 ring-2 ring-primary",
                         )}
                         style={{
                           backgroundColor: cell.color,
@@ -237,12 +249,11 @@ export function DrumRack({
                         </span>
                         <span
                           className={cn(
-                            "flex justify-between gap-1 font-mono text-[9px] leading-none",
+                            "font-mono text-[10px] leading-none",
                             assigned ? "opacity-75" : "text-white/45",
                           )}
                         >
-                          <span>{cell.noteName}</span>
-                          <span>{cell.note}</span>
+                          {cell.noteName}
                         </span>
                       </button>
                     );

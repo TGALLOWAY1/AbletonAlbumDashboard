@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { ClipboardPaste, Copy, Eraser, Scissors } from "lucide-react";
+import { ClipboardPaste, Copy, Eraser, Move, Scissors } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -30,6 +30,7 @@ export function PadInspector({
   onRename,
   onCategory,
   onColor,
+  onMove,
   onCopy,
   onCut,
   onPaste,
@@ -43,6 +44,7 @@ export function PadInspector({
   onRename: (name: string) => void;
   onCategory: (category: PadCategory) => void;
   onColor: (color: string | null) => void;
+  onMove: () => void;
   onCopy: () => void;
   onCut: () => void;
   onPaste: () => void;
@@ -71,8 +73,15 @@ export function PadInspector({
     return (
       <div className="space-y-4">
         <p className="text-sm text-muted-foreground">
-          Select a pad to name and colour it. Double-click to rename, drag one
-          pad onto another to swap them, Shift- or ⌘-click to select several.
+          <span className="pointer-coarse:hidden">
+            Select a pad to name and colour it. Double-click to rename, drag
+            one pad onto another to swap them, Shift- or ⌘-click to select
+            several.
+          </span>
+          <span className="hidden pointer-coarse:inline">
+            Tap a pad to name and colour it here. To move one, hold it until
+            it lifts and drag it — or tap it, then Move, then where it goes.
+          </span>
         </p>
         <ul className="space-y-1.5 text-sm">
           {PAD_CATEGORIES.map((c) => (
@@ -103,7 +112,6 @@ export function PadInspector({
         <div>
           <p className="font-mono text-lg font-semibold leading-tight">
             {midiNoteName(single)}
-            <span className="ml-2 text-sm font-normal text-muted-foreground">MIDI {single}</span>
           </p>
           {pad ? (
             <p className="mt-1 text-xs text-muted-foreground">
@@ -150,6 +158,32 @@ export function PadInspector({
             }
           }}
         />
+      </div>
+
+      {/* Above the pickers: on a phone these are what a tap on a pad is
+          usually followed by, and they should not need a scroll. */}
+      <div className="grid grid-cols-2 gap-1.5">
+        <Button
+          variant="outline"
+          size="sm"
+          className="col-span-2"
+          onClick={onMove}
+          disabled={single === null || !anyAssigned}
+        >
+          <Move className="h-3.5 w-3.5" /> Move to another pad
+        </Button>
+        <Button variant="outline" size="sm" onClick={onCopy} disabled={!anyAssigned}>
+          <Copy className="h-3.5 w-3.5" /> Copy
+        </Button>
+        <Button variant="outline" size="sm" onClick={onPaste} disabled={!canPaste}>
+          <ClipboardPaste className="h-3.5 w-3.5" /> Paste
+        </Button>
+        <Button variant="outline" size="sm" onClick={onCut} disabled={!anyAssigned}>
+          <Scissors className="h-3.5 w-3.5" /> Cut
+        </Button>
+        <Button variant="outline" size="sm" onClick={onClear} disabled={!anyAssigned}>
+          <Eraser className="h-3.5 w-3.5" /> Clear
+        </Button>
       </div>
 
       <fieldset className="space-y-1.5">
@@ -208,20 +242,6 @@ export function PadInspector({
         )}
       </fieldset>
 
-      <div className="grid grid-cols-2 gap-1.5">
-        <Button variant="outline" size="sm" onClick={onCopy} disabled={!anyAssigned}>
-          <Copy className="h-3.5 w-3.5" /> Copy
-        </Button>
-        <Button variant="outline" size="sm" onClick={onPaste} disabled={!canPaste}>
-          <ClipboardPaste className="h-3.5 w-3.5" /> Paste
-        </Button>
-        <Button variant="outline" size="sm" onClick={onCut} disabled={!anyAssigned}>
-          <Scissors className="h-3.5 w-3.5" /> Cut
-        </Button>
-        <Button variant="outline" size="sm" onClick={onClear} disabled={!anyAssigned}>
-          <Eraser className="h-3.5 w-3.5" /> Clear
-        </Button>
-      </div>
     </div>
   );
 }
