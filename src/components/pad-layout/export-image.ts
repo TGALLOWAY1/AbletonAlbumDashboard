@@ -75,8 +75,6 @@ function drawCell(
   ctx.globalAlpha = (opts.dim ? 0.5 : 1) * (cell.assignment ? 0.8 : 1);
   ctx.textAlign = "left";
   ctx.fillText(cell.noteName, x + pad, y + h - pad + 1);
-  ctx.textAlign = "right";
-  ctx.fillText(String(cell.note), x + w - pad, y + h - pad + 1);
   ctx.globalAlpha = 1;
 }
 
@@ -131,7 +129,7 @@ export function renderLayoutImage(name: string, doc: PadLayoutDoc): HTMLCanvasEl
   ctx.font = `15px ${FONT}`;
   const first = grid[7][0];
   ctx.fillText(
-    `Push 64 Pads · bottom-left pad ${first ? `${first.noteName} (MIDI ${first.note})` : ""} · ${Object.keys(doc.pads).length} cells assigned`,
+    `Push 64 Pads · bottom-left pad ${first ? first.noteName : ""} · ${Object.keys(doc.pads).length} cells assigned`,
     M,
     88,
   );
@@ -183,7 +181,7 @@ export function renderLayoutImage(name: string, doc: PadLayoutDoc): HTMLCanvasEl
       ctx.font = `12px ${MONO}`;
       ctx.fillStyle = TEXT;
       ctx.fillText(
-        `${lowCell.noteName} – ${highRow[highRow.length - 1].noteName}  ·  ${block.low}–${block.high}`,
+        `${lowCell.noteName} – ${highRow[highRow.length - 1].noteName}`,
         x,
         y + 13,
       );

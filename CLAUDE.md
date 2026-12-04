@@ -482,9 +482,31 @@ redefines the theme's colour variables on its own root so the shared
   `id: null`; New, Duplicate and Import all make one. Without the table the
   designer still opens and exports; saving names the file to run.
 - Drag is Pointer Events through `usePadDrag`; the drop target is whatever
-  element under the pointer carries `data-pad-note`, in either view. Pads are
-  `touch-action: none` only for a fine pointer — on a phone the grid is most
-  of the screen and must not trap the scroll, so touch swaps by cut and paste.
+  element under the pointer carries `data-pad-note`, in either view. **A
+  mouse drags on travel; a finger drags only after holding still** (350ms,
+  the home-screen gesture), because a finger that travels is a scroll and the
+  grid is most of a phone's screen. Once a hold completes, a non-passive
+  `touchmove` listener holds the page still. Do not put `touch-action: none`
+  on the pads for touch.
+- **Presses are handled on `click`, not `pointerup`,** and a double press is
+  detected there (two clicks on one cell within 400ms), not by `dblclick`. A
+  touch is followed by a compatibility `mousedown` that focuses the cell, so
+  anything focused from `pointerup` loses focus at once; `click` is after it
+  and still a user gesture, which iOS needs to raise the keyboard.
+- **Nothing on this page may depend on hover, a modifier key or a double
+  click alone.** Each has a touch path: hover linkage is also selection;
+  Shift/⌘ is the "Select several" toggle (shown for a coarse pointer); drag
+  is also "Move to another pad" in the inspector, then a tap on the
+  destination; rename by double press focuses the inspector's field on touch
+  instead of a field on the pad (a 16px field does not fit a 40px pad).
+- Narrow (under `@3xl` of the designer's own width) the order is Push grid,
+  inspector, rack — a tap on a pad is followed by the inspector, so it sits
+  directly under the grid with its actions above the pickers. The rack there
+  is as tall as its pages with no inner scroll box (the dashboard's "no
+  scroll box inside a scrolling page" rule) and shows only the pages on Push
+  until asked for all 128.
+- Cells show the note name only. MIDI numbers are the storage key and stay in
+  the CSV export, but are not printed on pads, rack cells or the image.
 - The PNG export is drawn on a canvas from the same two view models
   (`export-image.ts`), not captured from the DOM.
 
