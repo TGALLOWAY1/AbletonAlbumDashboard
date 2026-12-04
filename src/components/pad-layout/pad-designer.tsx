@@ -1,5 +1,6 @@
 "use client";
 
+import { flushSync } from "react-dom";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -267,7 +268,10 @@ export function PadDesigner({
   };
 
   const startRename = (note: number) => {
-    setSelection([note]);
+    // Committed before the field is looked up: the inspector's field is
+    // keyed by the selection, so a selection that changes after focus would
+    // swap the focused field for a fresh, unfocused one.
+    flushSync(() => setSelection([note]));
     // With a mouse the name is typed on the pad. On a touch screen the pad
     // is too small for a 16px field and would sit under the keyboard, so the
     // inspector's field (directly below the grid there) takes it — focused
