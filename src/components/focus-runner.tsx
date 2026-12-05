@@ -178,152 +178,176 @@ export function FocusRunner({
     });
   };
 
+  // The arrangement follows the page's own width, not the viewport's — the
+  // sidebar takes 16rem of a desktop window. Under 56rem (`@4xl`) this is the
+  // single centred column a phone has always had, untouched: the wrappers
+  // added for the wide arrangement are `contents` or hidden there. From 56rem
+  // the column becomes a two-column grid — the work (header and tasks) on the
+  // left, the session (clock, goal, notes, pickers, controls) down a card on
+  // the right — by placing the same elements, not by rendering a second copy.
+  //
+  // Document order is unchanged, so Tab and a screen reader still go header,
+  // tasks, goal, notes, pickers, controls, which is also the order on screen.
+  // The clock is the one thing drawn out of order (top of the card) and it is
+  // not focusable. The card is a backdrop in the grid rather than a wrapper,
+  // because its contents come from two parents in the phone column.
   return (
-    <div className="flex min-h-[70vh] flex-col items-center justify-center gap-10 text-center">
-      <div className="flex w-full justify-start">
-        {track ? (
-          <Button asChild variant="ghost" size="sm">
-            <Link href={`/tracks/${track.id}`}>
-              <ArrowLeft className="h-4 w-4" />
-              Back to track
-            </Link>
-          </Button>
-        ) : (
-          <BackLink fallback="/" label="Back to Home" />
-        )}
-      </div>
-
-      <div className="flex flex-col gap-3">
-        <div className="text-xs uppercase tracking-[0.2em] text-muted-foreground">
-          {track ? "Focus" : "Session"}
-        </div>
-        <h1 className="text-4xl font-semibold tracking-tight">{headline}</h1>
-        {track && (
-          <p className="text-lg text-muted-foreground">
-            {nextTask
-              ? nextTask.description
-              : "No open tasks — add one below to anchor the session."}
-          </p>
-        )}
-        <div className="mx-auto mt-2 w-full max-w-md text-left">
+    <div className="@container">
+      <div className="flex min-h-[70vh] flex-col items-center justify-center gap-10 text-center @4xl:mx-auto @4xl:grid @4xl:max-w-7xl @4xl:grid-cols-[minmax(0,1fr)_24rem] @4xl:grid-rows-[auto_auto_auto_auto_auto_1fr] @4xl:items-start @4xl:gap-x-10 @4xl:gap-y-5">
+        <div
+          aria-hidden
+          className="hidden rounded-lg border border-border bg-surface shadow-sm @4xl:col-start-2 @4xl:row-start-2 @4xl:row-end-6 @4xl:block @4xl:self-stretch"
+        />
+        <div className="flex w-full justify-start @4xl:col-span-2 @4xl:row-start-1">
           {track ? (
-            <TrackTodoList
-              trackId={track.id}
-              initial={trackTodos ?? []}
-              variant="mobile"
-            />
+            <Button asChild variant="ghost" size="sm">
+              <Link href={`/tracks/${track.id}`}>
+                <ArrowLeft className="h-4 w-4" />
+                Back to track
+              </Link>
+            </Button>
           ) : (
-            <SessionTodoChecklist
-              items={todos}
-              onChange={ctx.setTodos}
-              placeholder="Add a task for this session…"
-            />
+            <BackLink fallback="/" label="Back to Home" />
           )}
         </div>
-        {phase !== "idle" && (
-          <div className="mx-auto mt-1 w-full max-w-md text-left">
-            <Label htmlFor="focus-goal" className="text-xs text-muted-foreground">
-              This session&apos;s goal
-            </Label>
-            <Input
-              id="focus-goal"
-              value={goal}
-              onChange={(e) => ctx.setGoal(e.target.value)}
-              placeholder="One outcome you're aiming for…"
-              className="mt-1"
-            />
-          </div>
-        )}
-        <div className="mx-auto mt-1 w-full max-w-md text-left">
-          <Label htmlFor="focus-notes" className="text-xs text-muted-foreground">
-            Session notes
-          </Label>
-          <Textarea
-            id="focus-notes"
-            value={notes}
-            onChange={(e) => ctx.setNotes(e.target.value)}
-            rows={3}
-            placeholder="Jot ideas, blockers, or thoughts as they come up…"
-            className="mt-1"
-          />
-        </div>
-      </div>
 
-      <div className="font-mono text-7xl tabular-nums">
-        {formatHMS(elapsedMs)}
-      </div>
-
-      {/* Track and session type — pick or change either before Start and
-          while running. One row on desktop, stacked on a phone. */}
-      <div className="mx-auto flex w-full max-w-md flex-col gap-3 text-left md:flex-row md:items-start">
-        {tracks && (
-          <TrackPicker
-            tracks={tracks}
-            value={track?.id ?? null}
-            onChange={handleTrackChange}
-            size="lg"
-            className="md:flex-1"
-          />
-        )}
-        {sessionTypes && sessionTypes.length > 0 && (
-          <div className="flex min-w-0 flex-col gap-1 md:flex-1">
-            <SessionTypePicker
-              types={sessionTypes}
-              value={effectiveSessionTypeId}
-              onChange={handleSessionTypeChange}
-              isDisabled={(t) => !canSelectSessionType(t, track?.id ?? null)}
-              disabledHint="Requires a track — pick one first."
-              size="lg"
-            />
-            {!track &&
-              sessionTypes.some(
-                (t) => t.id !== effectiveSessionTypeId && t.requires_track,
-              ) && (
-                <p className="text-xs text-muted-foreground">
-                  Some session types need a track — pick one above to unlock them.
-                </p>
+        <div className="flex flex-col gap-3 @4xl:contents">
+          <div className="contents @4xl:col-start-1 @4xl:row-start-2 @4xl:row-end-7 @4xl:flex @4xl:min-w-0 @4xl:flex-col @4xl:gap-3 @4xl:text-left">
+            <div className="text-xs uppercase tracking-[0.2em] text-muted-foreground">
+              {track ? "Focus" : "Session"}
+            </div>
+            <h1 className="text-4xl font-semibold tracking-tight">{headline}</h1>
+            {track && (
+              <p className="text-lg text-muted-foreground">
+                {nextTask
+                  ? nextTask.description
+                  : "No open tasks — add one below to anchor the session."}
+              </p>
+            )}
+            <div className="mx-auto mt-2 w-full max-w-md text-left @4xl:mx-0 @4xl:max-w-none">
+              {track ? (
+                <TrackTodoList
+                  trackId={track.id}
+                  initial={trackTodos ?? []}
+                  variant="mobile"
+                />
+              ) : (
+                <SessionTodoChecklist
+                  items={todos}
+                  onChange={ctx.setTodos}
+                  placeholder="Add a task for this session…"
+                />
               )}
+            </div>
           </div>
-        )}
-      </div>
+          <div className="contents @4xl:col-start-2 @4xl:row-start-3 @4xl:flex @4xl:flex-col @4xl:gap-5 @4xl:px-6">
+            {phase !== "idle" && (
+              <div className="mx-auto mt-1 w-full max-w-md text-left @4xl:mt-0 @4xl:max-w-none">
+                <Label htmlFor="focus-goal" className="text-xs text-muted-foreground">
+                  This session&apos;s goal
+                </Label>
+                <Input
+                  id="focus-goal"
+                  value={goal}
+                  onChange={(e) => ctx.setGoal(e.target.value)}
+                  placeholder="One outcome you're aiming for…"
+                  className="mt-1"
+                />
+              </div>
+            )}
+            <div className="mx-auto mt-1 w-full max-w-md text-left @4xl:mt-0 @4xl:max-w-none">
+              <Label htmlFor="focus-notes" className="text-xs text-muted-foreground">
+                Session notes
+              </Label>
+              <Textarea
+                id="focus-notes"
+                value={notes}
+                onChange={(e) => ctx.setNotes(e.target.value)}
+                rows={3}
+                placeholder="Jot ideas, blockers, or thoughts as they come up…"
+                className="mt-1"
+              />
+            </div>
+          </div>
+        </div>
 
-      <div className="flex flex-wrap items-center justify-center gap-3">
-        {phase === "idle" && (
-          <Button size="lg" onClick={start}>
-            <Play className="h-5 w-5" />
-            Start session
-          </Button>
-        )}
-        {phase === "running" && (
-          <>
-            <Button size="lg" variant="outline" onClick={ctx.pause}>
-              <Pause className="h-5 w-5" />
-              Pause
-            </Button>
-            <Button size="lg" variant="accent" onClick={ctx.stop}>
-              <Square className="h-5 w-5" />
-              Stop &amp; log
-            </Button>
-          </>
-        )}
-        {phase === "paused" && (
-          <>
-            <Button size="lg" onClick={ctx.resume}>
+        <div className="font-mono text-7xl tabular-nums @4xl:col-start-2 @4xl:row-start-2 @4xl:self-center @4xl:px-6 @4xl:pt-6 @4xl:text-center @4xl:text-6xl">
+          {formatHMS(elapsedMs)}
+        </div>
+
+        {/* Track and session type — pick or change either before Start and
+            while running. One row from `md:`, stacked on a phone and in the
+            wide arrangement's card. */}
+        <div className="mx-auto flex w-full max-w-md flex-col gap-3 text-left md:flex-row md:items-start @4xl:col-start-2 @4xl:row-start-4 @4xl:max-w-none @4xl:flex-col @4xl:items-stretch @4xl:px-6">
+          {tracks && (
+            <TrackPicker
+              tracks={tracks}
+              value={track?.id ?? null}
+              onChange={handleTrackChange}
+              size="lg"
+              className="md:flex-1"
+            />
+          )}
+          {sessionTypes && sessionTypes.length > 0 && (
+            <div className="flex min-w-0 flex-col gap-1 md:flex-1">
+              <SessionTypePicker
+                types={sessionTypes}
+                value={effectiveSessionTypeId}
+                onChange={handleSessionTypeChange}
+                isDisabled={(t) => !canSelectSessionType(t, track?.id ?? null)}
+                disabledHint="Requires a track — pick one first."
+                size="lg"
+              />
+              {!track &&
+                sessionTypes.some(
+                  (t) => t.id !== effectiveSessionTypeId && t.requires_track,
+                ) && (
+                  <p className="text-xs text-muted-foreground">
+                    Some session types need a track — pick one above to unlock them.
+                  </p>
+                )}
+            </div>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center justify-center gap-3 @4xl:col-start-2 @4xl:row-start-5 @4xl:w-full @4xl:px-6 @4xl:pb-6 @4xl:*:flex-1">
+          {phase === "idle" && (
+            <Button size="lg" onClick={start}>
               <Play className="h-5 w-5" />
-              Resume
+              Start session
             </Button>
-            <Button size="lg" variant="accent" onClick={ctx.stop}>
+          )}
+          {phase === "running" && (
+            <>
+              <Button size="lg" variant="outline" onClick={ctx.pause}>
+                <Pause className="h-5 w-5" />
+                Pause
+              </Button>
+              <Button size="lg" variant="accent" onClick={ctx.stop}>
+                <Square className="h-5 w-5" />
+                Stop &amp; log
+              </Button>
+            </>
+          )}
+          {phase === "paused" && (
+            <>
+              <Button size="lg" onClick={ctx.resume}>
+                <Play className="h-5 w-5" />
+                Resume
+              </Button>
+              <Button size="lg" variant="accent" onClick={ctx.stop}>
+                <Square className="h-5 w-5" />
+                Stop &amp; log
+              </Button>
+            </>
+          )}
+          {phase === "stopped" && (
+            <Button size="lg" onClick={() => router.push("/focus/log")}>
               <Square className="h-5 w-5" />
-              Stop &amp; log
+              Log session
             </Button>
-          </>
-        )}
-        {phase === "stopped" && (
-          <Button size="lg" onClick={() => router.push("/focus/log")}>
-            <Square className="h-5 w-5" />
-            Log session
-          </Button>
-        )}
+          )}
+        </div>
       </div>
     </div>
   );

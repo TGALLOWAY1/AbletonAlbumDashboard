@@ -57,21 +57,23 @@ function TemplatePageInner({ initial }: { initial: TemplateItem }) {
   };
 
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-4">
-      <div className="flex items-center justify-between">
-        <BackLink fallback="/templates" label="All templates" />
-      </div>
+    <div className="@container">
+      <div className="mx-auto flex max-w-3xl flex-col gap-4 @4xl:max-w-6xl">
+        <div className="flex items-center justify-between">
+          <BackLink fallback="/templates" label="All templates" />
+        </div>
 
-      <TemplateDetailPanel
-        ref={notesRef}
-        item={item}
-        value={values[item.id] ?? null}
-        onBack={() => router.push("/templates")}
-        onAction={handleAction}
-        onNotesChange={updateNotes}
-        onValueChange={setValue}
-        onPreviewPlay={handlePreviewPlay}
-      />
+        <TemplateDetailPanel
+          ref={notesRef}
+          item={item}
+          value={values[item.id] ?? null}
+          onBack={() => router.push("/templates")}
+          onAction={handleAction}
+          onNotesChange={updateNotes}
+          onValueChange={setValue}
+          onPreviewPlay={handlePreviewPlay}
+        />
+      </div>
     </div>
   );
 }

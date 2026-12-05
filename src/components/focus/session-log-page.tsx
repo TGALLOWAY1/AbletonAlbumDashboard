@@ -239,131 +239,142 @@ export function SessionLogPage({
     );
   }
 
+  // One column under 56rem of page width (a phone, or a narrow window beside
+  // the sidebar). From there, two: what happened — the overview, the goal and
+  // the time breakdown — on the left, and the verdict and Save on the right.
+  // The column wrappers are `contents` in the narrow layout, so it is the
+  // same column it always was, and both read in document order.
   return (
-    <div className="mx-auto flex w-full max-w-xl flex-col gap-4 pb-8">
-      {/* Header */}
-      <div className="flex items-center gap-2">
-        <BackLink
-          fallback={track ? `/focus/${track.id}` : "/focus/new"}
-          label="Back"
-          variant="icon"
-          className="h-9 w-9"
-        />
-        <div className="flex flex-1 items-center justify-center gap-2">
-          <span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/10 text-primary">
-            <AudioLines className="h-4 w-4" aria-hidden />
-          </span>
-          <h1 className="text-lg font-semibold tracking-tight">
-            New Focus Session
-          </h1>
+    <div className="@container">
+      <div className="mx-auto flex w-full max-w-xl flex-col gap-4 pb-8 @4xl:grid @4xl:max-w-7xl @4xl:grid-cols-[minmax(0,1fr)_20rem] @4xl:items-start @4xl:gap-6 @6xl:grid-cols-[minmax(0,1fr)_24rem]">
+        {/* Header */}
+        <div className="flex items-center gap-2 @4xl:col-span-2">
+          <BackLink
+            fallback={track ? `/focus/${track.id}` : "/focus/new"}
+            label="Back"
+            variant="icon"
+            className="h-9 w-9"
+          />
+          <div className="flex flex-1 items-center justify-center gap-2">
+            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/10 text-primary">
+              <AudioLines className="h-4 w-4" aria-hidden />
+            </span>
+            <h1 className="text-lg font-semibold tracking-tight">
+              New Focus Session
+            </h1>
+          </div>
+          <span className="w-9" aria-hidden />
         </div>
-        <span className="w-9" aria-hidden />
-      </div>
 
-      <SessionOverviewCard
-        startedAt={timeWindow.startedAt}
-        durationMinutes={sessionMinutes}
-        onEnd={discard}
-        ended
-      />
+        <div className="contents @4xl:flex @4xl:min-w-0 @4xl:flex-col @4xl:gap-4">
+          <SessionOverviewCard
+            startedAt={timeWindow.startedAt}
+            durationMinutes={sessionMinutes}
+            onEnd={discard}
+            ended
+          />
 
-      {/* Goal check */}
-      {ctx.goal.trim() && (
-        <Card className="p-5">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-            Session goal
-          </div>
-          <p className="mt-1 text-sm font-medium">{ctx.goal}</p>
-          <div className="mt-3 flex gap-2">
-            <Button
-              size="sm"
-              variant={goalAchieved === true ? "default" : "outline"}
-              onClick={() =>
-                setGoalAchieved(goalAchieved === true ? null : true)
-              }
-            >
-              Reached it
-            </Button>
-            <Button
-              size="sm"
-              variant={goalAchieved === false ? "accent" : "outline"}
-              onClick={() =>
-                setGoalAchieved(goalAchieved === false ? null : false)
-              }
-            >
-              Not yet
-            </Button>
-          </div>
-        </Card>
-      )}
+          {/* Goal check */}
+          {ctx.goal.trim() && (
+            <Card className="p-5">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                Session goal
+              </div>
+              <p className="mt-1 text-sm font-medium">{ctx.goal}</p>
+              <div className="mt-3 flex gap-2">
+                <Button
+                  size="sm"
+                  variant={goalAchieved === true ? "default" : "outline"}
+                  onClick={() =>
+                    setGoalAchieved(goalAchieved === true ? null : true)
+                  }
+                >
+                  Reached it
+                </Button>
+                <Button
+                  size="sm"
+                  variant={goalAchieved === false ? "accent" : "outline"}
+                  onClick={() =>
+                    setGoalAchieved(goalAchieved === false ? null : false)
+                  }
+                >
+                  Not yet
+                </Button>
+              </div>
+            </Card>
+          )}
 
-      {/* Time allocation */}
-      <Card className="p-5">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <h2 className="text-base font-semibold">How did you spend your time?</h2>
-            <p className="mt-0.5 text-sm text-muted-foreground">
-              {contextLabel} · Tap what you mostly did, or break it down in
-              detail below.
-            </p>
-          </div>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={resetActivities}
-            className="shrink-0"
-          >
-            <RotateCcw className="h-3.5 w-3.5" />
-            Reset All
+          {/* Time allocation */}
+          <Card className="p-5">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 className="text-base font-semibold">How did you spend your time?</h2>
+                <p className="mt-0.5 text-sm text-muted-foreground">
+                  {contextLabel} · Tap what you mostly did, or break it down in
+                  detail below.
+                </p>
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={resetActivities}
+                className="shrink-0"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                Reset All
+              </Button>
+            </div>
+
+            {/* One-tap presets: the fast path for short sessions */}
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              {PRODUCTION_ACTIVITIES.map((a) => (
+                <button key={a.key} type="button" onClick={() => applyPreset(a.key)}>
+                  <Badge
+                    variant={presetKey === a.key ? "primary" : "default"}
+                    className="cursor-pointer"
+                  >
+                    {a.label}
+                  </Badge>
+                </button>
+              ))}
+            </div>
+
+            <div className="mt-4 @container">
+              <ProductionActivityGrid values={activities} onChange={patchActivity} />
+            </div>
+          </Card>
+        </div>
+
+        <div className="contents @4xl:flex @4xl:flex-col @4xl:gap-4">
+          <SessionOutcomeRating
+            progressImpact={progressImpact}
+            enjoyment={enjoyment}
+            onProgressImpactChange={setProgressImpact}
+            onEnjoymentChange={setEnjoyment}
+          />
+
+          {/* General note */}
+          <Textarea
+            value={generalNote}
+            onChange={(e) => setGeneralNote(e.target.value)}
+            rows={2}
+            placeholder="Add general note about this session…"
+            className="bg-surface"
+          />
+
+
+          <SessionCompletionSummary
+            totalTracked={totalTracked}
+            sessionMinutes={sessionMinutes}
+            onAutoBalance={autoBalance}
+            onReset={resetActivities}
+          />
+
+          <Button size="lg" className="w-full" onClick={save} disabled={pending}>
+            {pending ? "Saving…" : "Save Session"}
           </Button>
         </div>
-
-        {/* One-tap presets: the fast path for short sessions */}
-        <div className="mt-3 flex flex-wrap gap-1.5">
-          {PRODUCTION_ACTIVITIES.map((a) => (
-            <button key={a.key} type="button" onClick={() => applyPreset(a.key)}>
-              <Badge
-                variant={presetKey === a.key ? "primary" : "default"}
-                className="cursor-pointer"
-              >
-                {a.label}
-              </Badge>
-            </button>
-          ))}
-        </div>
-
-        <div className="mt-4">
-          <ProductionActivityGrid values={activities} onChange={patchActivity} />
-        </div>
-      </Card>
-
-      <SessionOutcomeRating
-        progressImpact={progressImpact}
-        enjoyment={enjoyment}
-        onProgressImpactChange={setProgressImpact}
-        onEnjoymentChange={setEnjoyment}
-      />
-
-      {/* General note */}
-      <Textarea
-        value={generalNote}
-        onChange={(e) => setGeneralNote(e.target.value)}
-        rows={2}
-        placeholder="Add general note about this session…"
-        className="bg-surface"
-      />
-
-
-      <SessionCompletionSummary
-        totalTracked={totalTracked}
-        sessionMinutes={sessionMinutes}
-        onAutoBalance={autoBalance}
-        onReset={resetActivities}
-      />
-
-      <Button size="lg" className="w-full" onClick={save} disabled={pending}>
-        {pending ? "Saving…" : "Save Session"}
-      </Button>
+      </div>
     </div>
   );
 }
