@@ -11,33 +11,35 @@ export default async function NewAlbumPage() {
   const albumsMissing = await isAlbumsTableMissing();
 
   return (
-    <div className="mx-auto max-w-xl">
-      <div className="mb-6 flex items-center justify-between">
-        <h1 className="text-2xl font-semibold tracking-tight">New album</h1>
-        <Button asChild variant="ghost" size="sm">
-          <Link href="/tracks">Cancel</Link>
-        </Button>
+    <div className="@container">
+      <div className="mx-auto max-w-xl @3xl:max-w-4xl">
+        <div className="mb-6 flex items-center justify-between">
+          <h1 className="text-2xl font-semibold tracking-tight">New album</h1>
+          <Button asChild variant="ghost" size="sm">
+            <Link href="/tracks">Cancel</Link>
+          </Button>
+        </div>
+
+        {albumsMissing && (
+          <Card className="mb-4 border-warning/40 bg-warning/5">
+            <CardContent className="p-4 text-sm">
+              <p className="font-medium">Albums feature not enabled yet</p>
+              <p className="mt-1 text-muted-foreground">
+                Apply{" "}
+                <code className="rounded bg-surface-2 px-1 py-0.5 text-xs">
+                  supabase/migrations/0010_albums.sql
+                </code>{" "}
+                to your Supabase project to enable album creation.
+              </p>
+            </CardContent>
+          </Card>
+        )}
+
+        <NewAlbumForm
+          coverPathPrefix={`album/${OWNER_ID}`}
+          disabled={albumsMissing}
+        />
       </div>
-
-      {albumsMissing && (
-        <Card className="mb-4 border-warning/40 bg-warning/5">
-          <CardContent className="p-4 text-sm">
-            <p className="font-medium">Albums feature not enabled yet</p>
-            <p className="mt-1 text-muted-foreground">
-              Apply{" "}
-              <code className="rounded bg-surface-2 px-1 py-0.5 text-xs">
-                supabase/migrations/0010_albums.sql
-              </code>{" "}
-              to your Supabase project to enable album creation.
-            </p>
-          </CardContent>
-        </Card>
-      )}
-
-      <NewAlbumForm
-        coverPathPrefix={`album/${OWNER_ID}`}
-        disabled={albumsMissing}
-      />
     </div>
   );
 }

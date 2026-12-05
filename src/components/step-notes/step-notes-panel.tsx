@@ -17,6 +17,9 @@ import { StepNoteImage } from "./step-note-image";
  * The notes on one finishing step: the add control, then every note newest
  * first, each with its own edit and delete. The one client island on the
  * notes page — the header above it renders on the server.
+ *
+ * One column until the page (the nearest `@container`) is 56rem wide, then
+ * two and from 72rem three, reading newest first across each row.
  */
 export function StepNotesPanel({
   trackId,
@@ -73,7 +76,7 @@ export function StepNotesPanel({
           Nothing here yet. Add a markdown note or upload an image for this step.
         </p>
       ) : (
-        <ul className="flex flex-col gap-4">
+        <ul className="flex flex-col gap-4 @4xl:grid @4xl:grid-cols-2 @4xl:items-start @6xl:grid-cols-3">
           {optimistic.map((note) => (
             <li
               key={note.id}

@@ -14,6 +14,10 @@ export type ActivityState = Record<
 /**
  * 3-column responsive grid of the nine production activities, matching the
  * mockup. Pure controlled component — all state lives in the parent.
+ *
+ * Three across in a phone-width card, four and then five as the card widens
+ * (the log page's wide arrangement). The columns follow the nearest
+ * `@container`, which the caller provides, not the viewport.
  */
 export function ProductionActivityGrid({
   values,
@@ -26,7 +30,7 @@ export function ProductionActivityGrid({
   ) => void;
 }) {
   return (
-    <div className="grid grid-cols-3 gap-2.5">
+    <div className="grid grid-cols-3 gap-2.5 @2xl:grid-cols-4 @4xl:grid-cols-5">
       {PRODUCTION_ACTIVITIES.map((activity) => {
         const v = values[activity.key];
         return (
