@@ -96,13 +96,16 @@ export function emptyLayout(): DashboardLayout {
 /**
  * The layout a new dashboard opens on, on the 12-column grid. It reads top
  * to bottom as the questions you sit down with: which song and what next
- * (Current Track, the shortcuts, the timer), what is left on it and on the
- * other four (its tasks, the pipeline, hours remaining), then where the last
- * sessions left off and what the week produced.
+ * (Current Track, the production shortcuts, the session planner), what it
+ * needs at its milestone and what is left on it and on the other four (the
+ * stage workspace, its tasks, the pipeline), then where the last sessions
+ * left off and what the week produced.
  *
- * Not every widget is in it. Recent Sessions and This Week are still in the
- * gallery; the default leads with what helps finish a song rather than with
- * every way of counting the work.
+ * Not every widget is in it. Recent Sessions, This Week and the standalone
+ * Focus Timer are still in the gallery — the planner card turns into the
+ * timer while a session runs, so the default does not keep an idle one
+ * beside it. The default leads with what helps finish a song rather than
+ * with every way of counting the work.
  *
  * `order` is set explicitly rather than left to follow the grid: on a phone
  * the song and its next step come first, then the shortcuts and the tasks,
@@ -130,26 +133,28 @@ export function defaultLayout(): DashboardLayout {
   return {
     version: LAYOUT_VERSION,
     items: [
-      // Top: the song, and the ways into working on it.
+      // Top: the song, the ways into working on it, and the next session.
       item("current-track", "current-track", 0, 0, 6, 4),
       item("quick-actions", "quick-actions", 6, 0, 3, 4),
-      item("focus-timer", "focus-timer", 9, 0, 3, 4),
-      // Middle: what is left on it, and the other four.
-      item("tasks", "tasks", 0, 4, 4, 4, { trackId: null, source: "selected" }),
-      item("pinned-tracks", "pinned-tracks", 4, 4, 4, 4),
-      item("progress-overview", "progress-overview", 8, 4, 4, 4),
+      item("session-planner", "session-planner", 9, 0, 3, 4),
+      // Middle: what its milestone needs, what is left on it, the other four.
+      item("stage-workspace", "stage-workspace", 0, 4, 4, 4),
+      item("tasks", "tasks", 4, 4, 4, 4, { trackId: null, source: "selected" }),
+      item("pinned-tracks", "pinned-tracks", 8, 4, 4, 4),
       // Bottom: where the last sessions left off, and what the week produced.
-      item("handoffs", "handoffs", 0, 8, 5, 3),
-      item("goals", "goals", 5, 8, 4, 3),
-      item("work-heatmap", "work-heatmap", 9, 8, 3, 3),
-      item("suno-queue", "suno-queue", 0, 11, 6, 2),
+      item("handoffs", "handoffs", 0, 8, 4, 3),
+      item("goals", "goals", 4, 8, 4, 3),
+      item("progress-overview", "progress-overview", 8, 8, 4, 3),
+      item("work-heatmap", "work-heatmap", 0, 11, 6, 3),
+      item("suno-queue", "suno-queue", 6, 11, 6, 2),
     ],
     order: [
       "current-track",
       "quick-actions",
+      "session-planner",
       "tasks",
+      "stage-workspace",
       "pinned-tracks",
-      "focus-timer",
       "handoffs",
       "goals",
       "progress-overview",

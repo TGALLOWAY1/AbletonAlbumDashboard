@@ -2,9 +2,10 @@
 
 import { useOptimistic, useTransition } from "react";
 import Link from "next/link";
-import { LayoutList } from "lucide-react";
+import { LayoutList, Palette } from "lucide-react";
 import { setTrackMilestone } from "@/app/actions/completion";
-import { arrangementHref } from "@/lib/track-links";
+import { arrangementHref, paletteHref } from "@/lib/track-links";
+import { paletteReadiness, type PaletteItem } from "@/lib/palette";
 import { HoursRemainingButton } from "@/components/completion/hours-remaining-button";
 import { useToast } from "@/components/toast";
 import { summarizeArrangement, type TrackSection } from "@/lib/arrangement";
@@ -37,6 +38,7 @@ export function TrackMilestoneStrip({
   hoursRemaining,
   taskMinutes,
   sections,
+  palette = [],
   variant = "desktop",
 }: {
   trackId: string;
@@ -45,6 +47,8 @@ export function TrackMilestoneStrip({
   hoursRemaining: number | null;
   taskMinutes: number;
   sections: TrackSection[];
+  /** The track's sound palette (migration 0041); empty when not started. */
+  palette?: PaletteItem[];
   variant?: "desktop" | "mobile";
 }) {
   const mobile = variant === "mobile";
@@ -52,6 +56,7 @@ export function TrackMilestoneStrip({
   const [, startTransition] = useTransition();
   const { toast } = useToast();
   const summary = summarizeArrangement(sections);
+  const readiness = paletteReadiness(palette);
 
   const choose = (next: MilestoneKey) => {
     if (next === optimistic) return;
@@ -119,7 +124,15 @@ export function TrackMilestoneStrip({
         </p>
       </div>
 
-      <div className={cn("flex shrink-0 items-center gap-2", mobile && "justify-between")}>
+      {/* Three controls only just fit a phone's row, so there they go
+          without their icons, and wrap rather than squeeze when the figures
+          are long. Each keeps its own text on one line. */}
+      <div
+        className={cn(
+          "flex shrink-0 items-center gap-2 [&>*]:whitespace-nowrap",
+          mobile && "flex-wrap",
+        )}
+      >
         <HoursRemainingButton
           trackId={trackId}
           trackName={trackName}
@@ -149,12 +162,31 @@ export function TrackMilestoneStrip({
             mobile ? "h-10" : "h-9",
           )}
         >
-          <LayoutList className="h-3.5 w-3.5" aria-hidden />
+          {!mobile && <LayoutList className="h-3.5 w-3.5" aria-hidden />}
           Arrangement
           <span className="text-muted-foreground tabular-nums">
             {summary.total === 0 ? "· not mapped" : `· ${summary.established}/${summary.total}`}
           </span>
           {summary.total > 0 && <span className="sr-only">sections established</span>}
+        </Link>
+
+        <Link
+          href={paletteHref(trackId)}
+          className={cn(
+            "inline-flex items-center gap-1.5 rounded-md border border-border bg-surface px-2.5 text-xs font-medium hover:bg-surface-2",
+            mobile ? "h-10" : "h-9",
+          )}
+        >
+          {!mobile && <Palette className="h-3.5 w-3.5" aria-hidden />}
+          Palette
+          <span className="text-muted-foreground tabular-nums">
+            {readiness.total === 0
+              ? "· not started"
+              : readiness.required === 0
+                ? `· ${readiness.total}`
+                : `· ${readiness.requiredReady}/${readiness.required}`}
+          </span>
+          {readiness.required > 0 && <span className="sr-only">required sounds ready</span>}
         </Link>
       </div>
     </div>

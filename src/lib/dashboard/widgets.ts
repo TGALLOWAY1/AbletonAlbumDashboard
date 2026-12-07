@@ -4,8 +4,10 @@ import {
   BarChart3,
   CalendarDays,
   Clock,
+  Compass,
   Disc3,
   History,
+  Layers,
   ListTodo,
   Pin,
   Sparkles,
@@ -119,7 +121,25 @@ const RANGE_FIELD_OPTIONS = [
   { value: "1y", label: "Last year" },
 ] as const;
 
+/**
+ * Every shortcut the Quick Actions widget knows, in the order they are
+ * listed. The first ten are production actions — each opens the relevant
+ * planner or workspace for the selected track — and the last four are the
+ * original housekeeping ones. A widget shows up to `MAX_QUICK_FAVORITES` of
+ * them as tiles (its setting) and keeps the rest one tap away in "More", so
+ * nothing is ever unreachable because it was not picked.
+ */
 export const QUICK_ACTION_KEYS = [
+  "sound-design",
+  "arrangement",
+  "listen",
+  "refinement",
+  "map-reference",
+  "session-starter",
+  "prepare-palette",
+  "capture-idea",
+  "mixing-pass",
+  "completion-sprint",
   "start-session",
   "log-session",
   "add-track",
@@ -128,11 +148,32 @@ export const QUICK_ACTION_KEYS = [
 export type QuickActionKey = (typeof QUICK_ACTION_KEYS)[number];
 
 export const QUICK_ACTION_LABELS: Record<QuickActionKey, string> = {
+  "sound-design": "Sound Design",
+  arrangement: "Arrangement",
+  listen: "Listen & Identify",
+  refinement: "Refinement",
+  "map-reference": "Map Reference",
+  "session-starter": "Session Starter",
+  "prepare-palette": "Prepare Palette",
+  "capture-idea": "Capture Idea",
+  "mixing-pass": "Mixing Pass",
+  "completion-sprint": "Completion Sprint",
   "start-session": "Start session",
   "log-session": "Log session",
   "add-track": "Add track",
   "add-task": "Add task",
 };
+
+export const MAX_QUICK_FAVORITES = 6;
+
+export const DEFAULT_QUICK_FAVORITES: QuickActionKey[] = [
+  "sound-design",
+  "arrangement",
+  "listen",
+  "refinement",
+  "map-reference",
+  "session-starter",
+];
 
 /** Focus-timer presets, in minutes. 0 is an open-ended session (count up). */
 export const FOCUS_PRESET_MINUTES = [0, 15, 25, 45, 60, 90] as const;
@@ -314,24 +355,27 @@ export const WIDGETS = {
   "quick-actions": define({
     name: "Quick Actions",
     description:
-      "Shortcuts for the things you do most: start a session, log one, add a track, jot a task.",
+      "Start the right kind of work on the selected song in one tap: sound design, arrangement, listening, refinement — up to six favorites, with the rest under More.",
     category: "work",
     icon: Zap,
     sizes: ["small", "medium", "wide"],
-    defaultSize: "small",
+    defaultSize: "medium",
     multiple: false,
     config: z.object({
       actions: z
         .array(z.enum(QUICK_ACTION_KEYS))
         .min(1, "Keep at least one shortcut.")
-        .max(QUICK_ACTION_KEYS.length),
+        .max(
+          MAX_QUICK_FAVORITES,
+          `Pick up to ${MAX_QUICK_FAVORITES} favorites — the rest stay under More.`,
+        ),
     }),
-    defaultConfig: { actions: [...QUICK_ACTION_KEYS] as QuickActionKey[] },
+    defaultConfig: { actions: [...DEFAULT_QUICK_FAVORITES] as QuickActionKey[] },
     fields: [
       {
         kind: "checks",
         key: "actions",
-        label: "Shortcuts shown",
+        label: `Favorites (up to ${MAX_QUICK_FAVORITES})`,
         options: QUICK_ACTION_KEYS.map((key) => ({
           value: key,
           label: QUICK_ACTION_LABELS[key],
@@ -359,6 +403,46 @@ export const WIDGETS = {
           value: m,
           label: m === 0 ? "Open-ended" : `${m} minutes`,
         })),
+      },
+    ],
+  }),
+  "session-planner": define({
+    name: "Session Planner",
+    description:
+      "Say how long you have and what kind of work it is; get one objective, a first move and a way to tell you are done. The timer takes over the card while the session runs.",
+    category: "work",
+    icon: Compass,
+    sizes: ["medium", "wide", "large"],
+    defaultSize: "medium",
+    multiple: false,
+    config: z.object({ trackId: z.string().uuid().nullable() }),
+    defaultConfig: { trackId: null as string | null },
+    fields: [
+      {
+        kind: "track",
+        key: "trackId",
+        label: "Track",
+        noneLabel: "Follow the selected track",
+      },
+    ],
+  }),
+  "stage-workspace": define({
+    name: "Stage Workspace",
+    description:
+      "What the selected song needs at the milestone it is on: sound gaps, unfinished sections, refinement or mix tasks, or the last blockers.",
+    category: "tracks",
+    icon: Layers,
+    sizes: ["medium", "wide", "large"],
+    defaultSize: "medium",
+    multiple: true,
+    config: z.object({ trackId: z.string().uuid().nullable() }),
+    defaultConfig: { trackId: null as string | null },
+    fields: [
+      {
+        kind: "track",
+        key: "trackId",
+        label: "Track",
+        noneLabel: "Follow the selected track",
       },
     ],
   }),

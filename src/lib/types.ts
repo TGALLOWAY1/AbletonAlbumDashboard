@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { Database } from "@/lib/database.types";
 import type { SunoExperimentStatus } from "@/lib/suno";
 import type { TrackSection } from "@/lib/arrangement";
+import type { PaletteItem } from "@/lib/palette";
 import type { EstimatePoint } from "@/lib/estimates";
 
 export type TrackRow = Database["public"]["Tables"]["tracks"]["Row"];
@@ -419,6 +420,11 @@ export type TrackWithDetails = TrackRow & {
   estimates: EstimatePoint[];
   /** The song's own arrangement, in order. Empty until sections are added. */
   sections: TrackSection[];
+  /**
+   * The sounds the song needs and whether each exists yet (migration 0041).
+   * Empty until a palette is started — which is "not listed", not "ready".
+   */
+  palette: PaletteItem[];
 };
 
 export function progressFromStages(stages: StageRow[]): number {

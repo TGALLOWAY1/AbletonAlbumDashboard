@@ -11,6 +11,8 @@ import { RecentSessionsWidget } from "@/components/dashboard/widgets/recent-sess
 import { WeeklyActivityWidget } from "@/components/dashboard/widgets/weekly-activity";
 import { HandoffsWidget } from "@/components/dashboard/widgets/handoffs";
 import { GoalsWidget } from "@/components/dashboard/widgets/goals";
+import { SessionPlannerWidget } from "@/components/dashboard/widgets/session-planner";
+import { StageWorkspaceWidget } from "@/components/dashboard/widgets/stage-workspace";
 import type { WidgetProps, WidgetType } from "@/lib/dashboard/widgets";
 
 /**
@@ -32,6 +34,8 @@ export const WIDGET_RENDERERS: {
   "tasks": TasksWidget,
   "quick-actions": QuickActionsWidget,
   "focus-timer": FocusTimerWidget,
+  "session-planner": SessionPlannerWidget,
+  "stage-workspace": StageWorkspaceWidget,
   "work-heatmap": WorkHeatmapWidget,
   "progress-overview": ProgressOverviewWidget,
   "recent-sessions": RecentSessionsWidget,

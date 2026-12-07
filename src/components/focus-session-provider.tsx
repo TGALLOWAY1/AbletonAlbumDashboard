@@ -10,7 +10,33 @@ import {
 } from "react";
 import type { ChecklistItem } from "@/components/session-todo-checklist";
 import { readTargetMs } from "@/lib/focus-timer";
+import { toSessionKind, type SessionKind } from "@/lib/session-kinds";
 import { starterRunSchema, type StarterRun } from "@/lib/starter-run";
+
+/**
+ * The plan a session was started from: how to tell it is done, the first
+ * thing to do, and where the relevant material is. Carried with the session
+ * so the runner can keep it in view; the objective itself is the `goal`.
+ */
+export type SessionBrief = {
+  definitionOfDone: string;
+  startingAction: string;
+  resources: { label: string; href: string }[];
+};
+
+function readBrief(raw: unknown): SessionBrief | null {
+  const b = raw as Partial<SessionBrief> | null;
+  if (!b || typeof b.definitionOfDone !== "string" || typeof b.startingAction !== "string") {
+    return null;
+  }
+  const resources = Array.isArray(b.resources)
+    ? b.resources.filter(
+        (r): r is { label: string; href: string } =>
+          typeof r?.label === "string" && typeof r?.href === "string" && r.href.startsWith("/"),
+      )
+    : [];
+  return { definitionOfDone: b.definitionOfDone, startingAction: b.startingAction, resources };
+}
 
 const STORAGE_KEY = "finish-five.focus-session";
 
@@ -42,6 +68,10 @@ type FocusSessionState = {
   // starter's launch (its planned length); the focus runner starts open-ended
   // sessions and never does. See `src/lib/focus-timer.ts`.
   targetMs: number | null;
+  // What the session is for (`src/lib/session-kinds.ts`), or null for a
+  // session started without a plan. Saved as `sessions.workflow`.
+  kind: SessionKind | null;
+  brief: SessionBrief | null;
 };
 
 const INITIAL_STATE: FocusSessionState = {
@@ -59,6 +89,8 @@ const INITIAL_STATE: FocusSessionState = {
   goalTrackId: null,
   goalEdited: false,
   targetMs: null,
+  kind: null,
+  brief: null,
 };
 
 export type StartInput = {
@@ -70,6 +102,8 @@ export type StartInput = {
   goal?: string;
   /** Count down from this many milliseconds. Omit (or null) for open-ended. */
   targetMs?: number | null;
+  kind?: SessionKind | null;
+  brief?: SessionBrief | null;
 };
 
 type FocusSessionContextValue = FocusSessionState & {
@@ -138,6 +172,8 @@ export function FocusSessionProvider({ children }: { children: React.ReactNode }
         ...INITIAL_STATE,
         ...stored,
         targetMs: readTargetMs(stored.targetMs),
+        kind: toSessionKind(stored.kind),
+        brief: readBrief(stored.brief),
       };
       if (!["idle", "running", "paused", "stopped"].includes(parsed.phase) ||
           !Number.isFinite(parsed.accumulatedMs) || parsed.accumulatedMs < 0 ||
@@ -198,6 +234,8 @@ export function FocusSessionProvider({ children }: { children: React.ReactNode }
       goalTrackId: input.trackId,
       goalEdited: false,
       targetMs: readTargetMs(input.targetMs),
+      kind: input.kind ?? null,
+      brief: input.brief ?? null,
     });
   }, []);
 

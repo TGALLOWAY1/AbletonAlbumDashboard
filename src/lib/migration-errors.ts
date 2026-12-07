@@ -177,3 +177,8 @@ export const MIGRATION_0040_MISSING_MESSAGE =
   "your Supabase project — milestones, hours-remaining estimates, " +
   "arrangement sections and session hand-offs have nowhere to save yet. Run " +
   "it, then try again.";
+
+export const MIGRATION_0041_MISSING_MESSAGE =
+  "This needs supabase/migrations/0041_production_workflows.sql applied to " +
+  "your Supabase project — the sound palette, reference structures and " +
+  "section tasks have nowhere to save yet. Run it, then try again.";

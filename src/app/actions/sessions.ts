@@ -12,6 +12,7 @@ import { ANALYTICS_PATH } from "@/lib/progress-tab";
 import { starterRunSchema, type StarterRun } from "@/lib/starter-run";
 import { STARTER_MIGRATION_MESSAGE } from "@/lib/session-starters";
 import { isMissingColumn, isMissingTable } from "@/lib/migration-errors";
+import { SESSION_KINDS, type SessionKind } from "@/lib/session-kinds";
 import type { Json } from "@/lib/database.types";
 import { hoursSchema, isNewEstimate, roundHours } from "@/lib/estimates";
 import { MAX_NEXT_ACTION_LENGTH, planNextAction } from "@/lib/next-action";
@@ -54,6 +55,7 @@ const completeSchema = z.object({
     )
     .optional(),
   completeAction: z.boolean().optional().default(false),
+  workflow: z.enum(SESSION_KINDS).nullable().optional(),
   todos: z
     .array(
       z.object({
@@ -203,6 +205,8 @@ export async function completeSession(input: {
   goalAchieved?: boolean | null;
   nextAction?: string;
   hoursRemaining?: number | null;
+  /** What the session was for (`src/lib/session-kinds.ts`), when it was planned. */
+  workflow?: SessionKind | null;
 }): Promise<{ id: string; warnings: string[] }> {
   const parsed = completeSchema.parse(input);
   const supabase = getServerSupabase();
@@ -283,9 +287,22 @@ export async function completeSession(input: {
 
   let insertRes = await supabase
     .from("sessions")
-    .insert({ ...payload, ...handoff })
+    .insert({ ...payload, ...handoff, workflow: parsed.workflow ?? null })
     .select("id")
     .single();
+  if (isMissingColumn(insertRes.error) && parsed.workflow) {
+    // Pre-0041 database: the session matters more than its kind. Save it
+    // without one and say what to run.
+    console.warn(
+      "[sessions] sessions.workflow is missing — apply supabase/migrations/" +
+        "0041_production_workflows.sql to record what each session was for.",
+    );
+    insertRes = await supabase
+      .from("sessions")
+      .insert({ ...payload, ...handoff })
+      .select("id")
+      .single();
+  }
   if (isMissingColumn(insertRes.error)) {
     // Pre-0040 database: keep the session, and keep the goal where it used
     // to live — the first line of the notes.

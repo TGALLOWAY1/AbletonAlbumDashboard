@@ -28,7 +28,7 @@ Run `pnpm typecheck && pnpm lint && pnpm test` before committing.
   track log. Desktop shows all three side by side in one non-scrolling viewport
   (each pane scrolls itself); mobile shows one at a time behind tabs whose state
   lives in the URL (`src/lib/track-pane.ts`). Identity, the `.als` path, the six
-  milestones with hours remaining and the arrangement link
+  milestones with hours remaining and the arrangement and palette links
   (`TrackMilestoneStrip`), and Start-focus-session all ride in the shared header
   bar (`src/components/track/track-header-bar.tsx`) because they are status, not
   work.
@@ -171,10 +171,11 @@ Run `pnpm typecheck && pnpm lint && pnpm test` before committing.
   widget's box, where a 30-day calendar has about 170px of height: fixed
   small cells that print no dates and lean on the same readout line. It is
   opt-in and keeps the invariant above — `/analytics` draws `regular`.
-- Time gets recorded three ways, all on the dashboard: the Quick Actions
-  widget's "Start session" (`/focus/new`) and "Log session" (the backfill
-  `SessionFormDialog`), and the Focus Timer widget, which runs the session in
-  place. The timer is not a second clock: it drives the one global session in
+- Time gets recorded three ways, all on the dashboard: a Quick Actions
+  shortcut into the focus runner (or its "Log session", the backfill
+  `SessionFormDialog`), the Session Planner widget, and the Focus Timer
+  widget — the last two run the session in place, through the same
+  `FocusTimerPanel`. The timer is not a second clock: it drives the one global session in
   `FocusSessionProvider` (which is why moving, resizing or re-rendering the
   widget cannot disturb it) and Stop hands off to `/focus/log` like every
   other stop. A preset length is `targetMs` on that session — the widget
@@ -198,8 +199,8 @@ Run `pnpm typecheck && pnpm lint && pnpm test` before committing.
   name (which is the switcher) and three buttons that drop their labels below
   `sm:` (`TOOLBAR_BUTTON_CLASS` in `dashboard-shell.tsx`), fitting down to a
   375px phone. There is no greeting and no tagline. The default layout's
-  phone order leads with the Current Track card, then the shortcuts as a
-  single row, then that track's tasks and the pipeline.
+  phone order leads with the Current Track card, then the shortcuts, the
+  session planner, that track's tasks and the pipeline.
 - Library (`src/app/library/**`) is likewise a single responsive surface — the feature parity rule below is track-level and does not imply an `/m/library` route. `src/app/library/layout.tsx` mounts the preview player so playback survives navigation between Library routes without leaking an audio element onto every other page.
 - Resources (`src/app/resources/**`) is one system at three scopes: `/resources`
   is the landing page, `/resources/[categoryId]` is a category, and
@@ -500,6 +501,73 @@ percentage used to be. All three arrived in migration 0040.
   `arrangementHref` is in `src/lib/track-links.ts` for that reason: exported
   from the strip's client module it type-checked and then threw at render.
 
+## Production workflows
+
+What a sitting is *for*, and the two inventories that make sound design and
+arranging separable. Everything here arrived in migration 0041.
+
+- **A session has a kind, and a kind has an expected output.**
+  `src/lib/session-kinds.ts` is a fixed vocabulary of nine
+  (`sessions.workflow`): Sound Design, Arrangement, Listen & Identify,
+  Refinement, Mixing, Completion, Create, Build, Perform — each with the
+  output it should leave behind, a "done when", and for some a rule
+  (arrangement: "if a sound is missing, note a placeholder and keep
+  arranging"). They are *not* the user's `session_types`, which colour the
+  history and can be renamed. A kind rides in `FocusSessionProvider`
+  (`kind`, plus a `brief` of done-when / first move / links) and is saved by
+  `completeSession`; on a pre-0041 database the session is saved without it.
+- **The planner is a pure function of what the track already holds.**
+  `planSession({ track, minutes, kind })` (`src/lib/session-planner.ts`)
+  returns an objective, a reason, a starting action, a definition of done,
+  the tasks it takes on and links to the relevant workspaces. It reads open
+  tasks, palette gaps, unsettled sections and the finishing checklist —
+  nothing else — and **never invents a target**: where the track has nothing
+  to go on, the plan is the first step that would give it something ("list
+  the sounds this song needs") and `grounded` is false, which surfaces show
+  as "First step" rather than "Recommended". Time decides how much goes in a
+  plan, never what kind. No plan is stored; it is recomputed on every render.
+- **The planner and the timer are one card.** The Session Planner widget is
+  the planner while idle and renders `FocusTimerPanel` once any session is
+  running, which is why the default layout no longer carries a standing
+  Focus Timer (it is still in the gallery). The focus runner opens a track
+  session already planned (`?kind=` and `?minutes=` preselect; "No plan" puts
+  the open-ended runner back). The plan's parts live in
+  `src/components/planner/` so the widget and the runner cannot describe one
+  plan differently.
+- **Quick actions carry context.** `src/lib/quick-actions.ts` maps each
+  shortcut to where it goes *for the selected track*: a session kind opens
+  the runner with that kind planned, Map Reference and Prepare Palette open
+  that track's workspace. The widget's setting is its favorites (at most
+  `MAX_QUICK_FAVORITES`); every other shortcut is under "More", so a setting
+  saved before a shortcut existed never hides it.
+- **Sound palette** — `track_palette_items`, `src/lib/palette.ts`,
+  `/tracks/[id]/palette`. What the song needs, each element `missing` or
+  `ready`, required or optional, under a free-text category. Readiness is
+  counted over **required** elements only — "enough to arrange with", not
+  "everything imaginable" — and an empty palette is "not listed", never
+  ready. A gap becomes a sound-design task with `createGapTask`, which will
+  not queue the same task twice. `source` is a note of where a sound lives;
+  the app does not read the Ableton project.
+- **The arrangement page is the arrangement workspace.** Each section opens
+  onto its own tasks (`actions.section_id`) and the sounds it is waiting on.
+  "Needs a sound" (`addSoundPlaceholder`) files a required gap in the palette
+  tied to that section and queues the sound-design task — the mechanism that
+  lets arranging continue without the sound.
+- **A reference is a blueprint, and it stays in that workspace.**
+  `tracks.reference_name` + `track_reference_sections` (name, bars, energy
+  1-5), `src/lib/reference.ts`. `compareToReference` matches by name only and
+  reports what the song lacks and where lengths differ, as fact;
+  `addMissingSections` adds the missing ones as `not_arranged` placeholders
+  at the position the reference has them (`insertionIndex`). A reference
+  section is never drawn in `ArrangementStrip` or anywhere on the dashboard.
+- **Stage Workspace** (`widgets/stage-workspace.tsx`) follows the selected
+  track's milestone: sound gaps, unfinished sections, the refinement or mix
+  task list, or the last blockers and finishing steps. It is a window with
+  links, not an editor, and at Arrangement it lists what is unfinished rather
+  than redrawing the map the Current Track card already shows.
+- All of 0041's reads degrade (`palette: []`, no reference, `section_id`
+  read as null) and its writes return `MIGRATION_0041_MISSING_MESSAGE`.
+
 ## Pad Layout Designer
 
 `/pad-layouts` plans a Push 64 Pads performance layout and shows where each
@@ -600,8 +668,9 @@ None currently. Both `/tracks/[id]` and `/m/[trackId]` mount the same
 `TrackHeaderBar`, `TrackTodoList`, `NotesEditor` and `TrackLogPane` (including
 bounce upload and the Suno round-trip), and link to the shared metadata editor at
 `/tracks/[id]/edit`, the shared finishing-step notes at
-`/tracks/[id]/finishing/[stepKey]` and the shared arrangement editor at
-`/tracks/[id]/arrangement`. The only difference is arrangement — three
+`/tracks/[id]/finishing/[stepKey]`, the shared arrangement workspace at
+`/tracks/[id]/arrangement` and the shared sound palette at
+`/tracks/[id]/palette`. The only difference is arrangement — three
 columns vs. three tabs — which is a viewport constraint, not a feature gap. The `.als` file-path copy
 renders in the desktop header only; it is meaningless on a phone (documented
 exception).

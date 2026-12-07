@@ -241,6 +241,7 @@ export function SessionLogPage({
           // falls back to the notes line on a database without them.
           goal: ctx.goal.trim(),
           goalAchieved,
+          workflow: ctx.kind,
           improved: track ? handoffDraft.whatChanged.trim() : "",
           nextAction: track ? handoffDraft.nextAction.trim() : "",
           hoursRemaining: track ? hours : null,

@@ -182,6 +182,7 @@ export function TrackHeaderBar({
         hoursRemaining={track.hoursRemaining}
         taskMinutes={track.estMinutesRemaining}
         sections={track.sections}
+        palette={track.palette}
         variant={variant}
       />
 

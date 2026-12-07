@@ -4,6 +4,7 @@ import { isMissingColumn, isMissingTable } from "@/lib/migration-errors";
 import type { SunoExperimentStatus } from "@/lib/suno";
 import { countStepNotes } from "@/lib/step-notes";
 import { sectionFromRow, type TrackSection } from "@/lib/arrangement";
+import { paletteItemFromRow, type PaletteItem } from "@/lib/palette";
 import type { EstimatePoint } from "@/lib/estimates";
 import {
   comparePinPosition,
@@ -105,6 +106,27 @@ async function selectOpenActions(
 }
 
 let warnedMissingFoundation = false;
+let warnedMissingWorkflows = false;
+
+/**
+ * Migration 0041's palette, read the same way `rowsOrMissing` reads 0040's
+ * tables: no table is an empty palette (named once), anything else is thrown.
+ */
+function paletteRowsOrMissing<T>(res: { data: T[] | null; error: unknown }): T[] {
+  if (!res.error) return res.data ?? [];
+  if (isMissingTable(res.error)) {
+    if (!warnedMissingWorkflows) {
+      warnedMissingWorkflows = true;
+      console.warn(
+        "[tracks] track_palette_items is missing — apply supabase/migrations/" +
+          "0041_production_workflows.sql to enable the sound palette, " +
+          "reference structures and section tasks.",
+      );
+    }
+    return [];
+  }
+  throw res.error;
+}
 
 /**
  * A read of one of migration 0040's tables. A database without the migration
@@ -155,6 +177,7 @@ async function attachDetails(tracks: TrackRow[]): Promise<TrackWithDetails[]> {
     stepNotesRes,
     estimatesRes,
     sectionsRes,
+    paletteRes,
   ] =
     await Promise.all([
       supabase.from("track_stages").select("*").in("track_id", ids),
@@ -203,6 +226,14 @@ async function attachDetails(tracks: TrackRow[]): Promise<TrackWithDetails[]> {
         .order("created_at", { ascending: true }),
       supabase
         .from("track_sections")
+        .select("*")
+        .in("track_id", ids)
+        .order("sort_order", { ascending: true })
+        .order("created_at", { ascending: true }),
+      // Migration 0041. The sound palette: what the song needs and whether
+      // each element exists yet.
+      supabase
+        .from("track_palette_items")
         .select("*")
         .in("track_id", ids)
         .order("sort_order", { ascending: true })
@@ -331,6 +362,12 @@ async function attachDetails(tracks: TrackRow[]): Promise<TrackWithDetails[]> {
     list.push(sectionFromRow(row));
     sectionsByTrack.set(row.track_id, list);
   });
+  const paletteByTrack = new Map<string, PaletteItem[]>();
+  paletteRowsOrMissing(paletteRes).forEach((row) => {
+    const list = paletteByTrack.get(row.track_id) ?? [];
+    list.push(paletteItemFromRow(row));
+    paletteByTrack.set(row.track_id, list);
+  });
   const sunoByTrack = new Map<string, TrackSunoSummary>();
   (sunoRes.data ?? []).forEach((e) => {
     sunoByTrack.set(e.track_id, {
@@ -350,6 +387,7 @@ async function attachDetails(tracks: TrackRow[]): Promise<TrackWithDetails[]> {
     hoursRemaining: estimates.length > 0 ? estimates[estimates.length - 1].hours : null,
     estimates,
     sections: sectionsByTrack.get(t.id) ?? [],
+    palette: paletteByTrack.get(t.id) ?? [],
     stages: stagesByTrack.get(t.id) ?? [],
     finishingSteps: finishingStepsFromRows(
       finishingByTrack.get(t.id) ?? [],

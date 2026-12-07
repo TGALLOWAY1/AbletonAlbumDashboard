@@ -21,3 +21,13 @@ export function trackReviewHref(trackId: string): string {
 export function arrangementHref(trackId: string): string {
   return `/tracks/${trackId}/arrangement`;
 }
+
+/** Where a track's sound palette is kept. */
+export function paletteHref(trackId: string): string {
+  return `/tracks/${trackId}/palette`;
+}
+
+/** The reference blueprint, inside the arrangement workspace. */
+export function referenceHref(trackId: string): string {
+  return `/tracks/${trackId}/arrangement#reference`;
+}

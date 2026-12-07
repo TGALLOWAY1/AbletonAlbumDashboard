@@ -14,6 +14,7 @@ export type Database = {
     Tables: {
       actions: {
         Row: {
+          section_id: string | null;
           category: string | null;
           completed_at: string | null;
           created_at: string;
@@ -25,6 +26,7 @@ export type Database = {
           track_id: string | null;
         };
         Insert: {
+          section_id?: string | null;
           category?: string | null;
           completed_at?: string | null;
           created_at?: string;
@@ -36,6 +38,7 @@ export type Database = {
           track_id?: string | null;
         };
         Update: {
+          section_id?: string | null;
           category?: string | null;
           completed_at?: string | null;
           created_at?: string;
@@ -411,6 +414,7 @@ export type Database = {
       };
       sessions: {
         Row: {
+          workflow: string | null;
           goal: string | null;
           goal_achieved: boolean | null;
           handoff_next: string | null;
@@ -439,6 +443,7 @@ export type Database = {
           track_id: string | null;
         };
         Insert: {
+          workflow?: string | null;
           goal?: string | null;
           goal_achieved?: boolean | null;
           handoff_next?: string | null;
@@ -467,6 +472,7 @@ export type Database = {
           track_id?: string | null;
         };
         Update: {
+          workflow?: string | null;
           goal?: string | null;
           goal_achieved?: boolean | null;
           handoff_next?: string | null;
@@ -673,6 +679,101 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "track_sections_track_id_fkey";
+            columns: ["track_id"];
+            isOneToOne: false;
+            referencedRelation: "tracks";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      track_palette_items: {
+        Row: {
+          category: string;
+          created_at: string;
+          id: string;
+          name: string;
+          required: boolean;
+          section_id: string | null;
+          sort_order: number;
+          source: string;
+          status: string;
+          track_id: string;
+        };
+        Insert: {
+          category: string;
+          created_at?: string;
+          id?: string;
+          name: string;
+          required?: boolean;
+          section_id?: string | null;
+          sort_order?: number;
+          source?: string;
+          status?: string;
+          track_id: string;
+        };
+        Update: {
+          category?: string;
+          created_at?: string;
+          id?: string;
+          name?: string;
+          required?: boolean;
+          section_id?: string | null;
+          sort_order?: number;
+          source?: string;
+          status?: string;
+          track_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "track_palette_items_track_id_fkey";
+            columns: ["track_id"];
+            isOneToOne: false;
+            referencedRelation: "tracks";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "track_palette_items_section_id_fkey";
+            columns: ["section_id"];
+            isOneToOne: false;
+            referencedRelation: "track_sections";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      track_reference_sections: {
+        Row: {
+          bars: number | null;
+          created_at: string;
+          energy: number | null;
+          id: string;
+          name: string;
+          notes: string;
+          sort_order: number;
+          track_id: string;
+        };
+        Insert: {
+          bars?: number | null;
+          created_at?: string;
+          energy?: number | null;
+          id?: string;
+          name: string;
+          notes?: string;
+          sort_order?: number;
+          track_id: string;
+        };
+        Update: {
+          bars?: number | null;
+          created_at?: string;
+          energy?: number | null;
+          id?: string;
+          name?: string;
+          notes?: string;
+          sort_order?: number;
+          track_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "track_reference_sections_track_id_fkey";
             columns: ["track_id"];
             isOneToOne: false;
             referencedRelation: "tracks";
@@ -1229,6 +1330,7 @@ export type Database = {
       };
       tracks: {
         Row: {
+          reference_name: string | null;
           milestone: string | null;
           album_id: string | null;
           als_file_path: string | null;
@@ -1249,6 +1351,7 @@ export type Database = {
           updated_at: string;
         };
         Insert: {
+          reference_name?: string | null;
           milestone?: string | null;
           album_id?: string | null;
           als_file_path?: string | null;
@@ -1269,6 +1372,7 @@ export type Database = {
           updated_at?: string;
         };
         Update: {
+          reference_name?: string | null;
           milestone?: string | null;
           album_id?: string | null;
           als_file_path?: string | null;

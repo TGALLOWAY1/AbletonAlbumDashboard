@@ -368,6 +368,7 @@ export function TrackTodoList({
           category,
           estimated_minutes: estimatedMinutes,
           sort_order: null,
+          section_id: null,
           completed_at: null,
           created_at: new Date().toISOString(),
           _temp: true,
