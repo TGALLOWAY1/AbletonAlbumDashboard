@@ -11,7 +11,13 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { useFocusSession } from "@/components/focus-session-provider";
 import { useToast } from "@/components/toast";
-import { completeSession } from "@/app/actions/sessions";
+import { completeSession, loadHandoffContext } from "@/app/actions/sessions";
+import type { HandoffContext } from "@/lib/data/handoff";
+import { formatHoursNumber, parseHours } from "@/lib/estimates";
+import {
+  SessionHandoffCard,
+  type HandoffDraft,
+} from "./session-handoff-card";
 import {
   PRODUCTION_ACTIVITIES,
   type ProductionActivityKey,
@@ -65,6 +71,39 @@ export function SessionLogPage({
   const [enjoyment, setEnjoyment] = useState<number | null>(null);
   const [generalNote, setGeneralNote] = useState(() => ctx.notes ?? "");
 
+  // The hand-off. Its prefill (the track's open tasks and current estimate)
+  // is fetched once the stopped session's track is known — that lives in the
+  // browser, so the server could not preload it. A field the user has typed
+  // in is never overwritten when the prefill lands.
+  const [handoff, setHandoff] = useState<HandoffDraft>({
+    whatChanged: "",
+    nextAction: "",
+    hours: "",
+  });
+  const [handoffTouched, setHandoffTouched] = useState<Set<keyof HandoffDraft>>(
+    () => new Set(),
+  );
+  const [handoffContext, setHandoffContext] = useState<HandoffContext | null>(null);
+  const handoffTrackId = ctx.phase === "stopped" ? ctx.trackId : null;
+  useEffect(() => {
+    if (!handoffTrackId) return;
+    let cancelled = false;
+    loadHandoffContext(handoffTrackId).then((context) => {
+      if (!cancelled) setHandoffContext(context);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [handoffTrackId]);
+  const patchHandoff = (patch: Partial<HandoffDraft>) => {
+    setHandoff((prev) => ({ ...prev, ...patch }));
+    setHandoffTouched((prev) => {
+      const next = new Set(prev);
+      (Object.keys(patch) as (keyof HandoffDraft)[]).forEach((k) => next.add(k));
+      return next;
+    });
+  };
+
   // Give sessionStorage a tick to hydrate before deciding there's no session
   // (covers a hard reload landing directly on /focus/log).
   useEffect(() => {
@@ -82,6 +121,32 @@ export function SessionLogPage({
     : null;
   const contextLabel =
     track?.name ?? ctx.trackName ?? sessionType?.name ?? "Focus session";
+
+  // The open task the session's goal was seeded from, if it still is one.
+  // Reaching the goal offers to tick it, and the next action then defaults to
+  // the task after it — the list moves on without being opened.
+  const openTasks = useMemo(() => handoffContext?.openTasks ?? [], [handoffContext]);
+  const goalText = ctx.goal.trim().toLowerCase();
+  const goalTask =
+    goalText === ""
+      ? null
+      : (openTasks.find((t) => t.description.trim().toLowerCase() === goalText) ??
+        null);
+  const willCompleteGoalTask = goalAchieved === true && goalTask != null;
+  const remainingTasks = willCompleteGoalTask
+    ? openTasks.filter((t) => t.id !== goalTask.id)
+    : openTasks;
+  const suggestedNext = remainingTasks[0]?.description ?? "";
+  const currentHours = handoffContext?.hoursRemaining ?? null;
+  const handoffDraft: HandoffDraft = {
+    whatChanged: handoff.whatChanged,
+    nextAction: handoffTouched.has("nextAction") ? handoff.nextAction : suggestedNext,
+    hours: handoffTouched.has("hours")
+      ? handoff.hours
+      : currentHours == null
+        ? ""
+        : formatHoursNumber(currentHours),
+  };
 
   const sessionMinutes = Math.round(ctx.accumulatedMs / 60_000);
   const totalTracked = useMemo(
@@ -158,26 +223,30 @@ export function SessionLogPage({
   };
 
   const save = () => {
-    // No dedicated column for the goal yet — record it (and whether it was
-    // reached) at the top of the session notes so it shows up in history.
-    const goal = ctx.goal.trim();
-    const goalLine = goal
-      ? `**Goal:** ${goal}${
-          goalAchieved == null ? "" : goalAchieved ? " — reached" : " — not reached"
-        }`
-      : null;
-    const notesMd = [goalLine, generalNote.trim()]
-      .filter(Boolean)
-      .join("\n\n");
+    const hours = parseHours(handoffDraft.hours);
+    if (track && handoffDraft.hours.trim() !== "" && hours == null) {
+      toast("Hours remaining needs a number, like 3.5 — or clear the field.");
+      return;
+    }
 
     startTx(async () => {
       try {
-        await completeSession({
+        const result = await completeSession({
           trackId: ctx.trackId,
           sessionTypeId: ctx.sessionTypeId,
           startedAt: timeWindow.startedAt.toISOString(),
           endedAt: timeWindow.endedAt.toISOString(),
-          notesMd,
+          notesMd: generalNote.trim(),
+          // The goal has its own columns since migration 0040; the action
+          // falls back to the notes line on a database without them.
+          goal: ctx.goal.trim(),
+          goalAchieved,
+          workflow: ctx.kind,
+          improved: track ? handoffDraft.whatChanged.trim() : "",
+          nextAction: track ? handoffDraft.nextAction.trim() : "",
+          hoursRemaining: track ? hours : null,
+          actionId: willCompleteGoalTask ? goalTask.id : null,
+          completeAction: willCompleteGoalTask,
           enjoymentRating: enjoyment,
           progressImpact,
           activities: PRODUCTION_ACTIVITIES.map((a) => ({
@@ -193,6 +262,8 @@ export function SessionLogPage({
                 .map((t) => ({ description: t.description.trim(), done: t.done }))
                 .filter((t) => t.description.length > 0),
         });
+        // Saved; anything here is a part of the hand-off that did not land.
+        result.warnings.forEach((warning) => toast(warning));
         setLeaving(true);
         ctx.reset();
         router.push(track ? `/tracks/${track.id}` : "/");
@@ -294,7 +365,22 @@ export function SessionLogPage({
               Not yet
             </Button>
           </div>
+          {willCompleteGoalTask && (
+            <p className="mt-2 text-xs text-muted-foreground">
+              Saving ticks this off the track&apos;s task list.
+            </p>
+          )}
         </Card>
+      )}
+
+      {track && (
+        <SessionHandoffCard
+          trackName={track.name}
+          draft={handoffDraft}
+          onChange={patchHandoff}
+          openTasks={remainingTasks}
+          currentHours={currentHours}
+        />
       )}
 
       {/* Time allocation */}

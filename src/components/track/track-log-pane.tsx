@@ -4,6 +4,7 @@ import { useMemo, useOptimistic, useRef, useState, useTransition } from "react";
 import { format } from "date-fns";
 import ReactMarkdown from "react-markdown";
 import {
+  ArrowRight,
   AudioLines,
   Check,
   RotateCcw,
@@ -17,28 +18,25 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { VersionItem } from "@/components/audio/version-item";
-import { readAudioDuration } from "@/components/audio/read-audio-duration";
+import { uploadBounce } from "@/components/audio/upload-bounce";
 import {
   SunoExperimentDialog,
   type SunoTrackMeta,
 } from "@/components/suno/suno-experiment-dialog";
-import { getBrowserSupabase } from "@/lib/supabase/browser";
 import {
   AUDIO_ACCEPT,
   AUDIO_FORMAT_HINT,
   BOUNCE_LABEL_MAX_LENGTH,
-  audioContentType,
-  audioUploadBody,
-  audioUploadErrorMessage,
   bounceLabelFromFileName,
 } from "@/lib/audio-upload";
-import { addVersionRecord } from "@/app/actions/versions";
+import { sessionForExport } from "@/lib/exports";
 import {
   deleteTrackTodo,
   toggleTrackTodo,
 } from "@/app/actions/track-todos";
 import { useToast } from "@/components/toast";
 import { SessionActions } from "@/components/sessions/session-actions";
+import { SessionGoal } from "@/components/sessions/session-goal";
 import { PRODUCTION_ACTIVITIES } from "@/lib/production-activities";
 import type { TrackSessionWithActivities } from "@/lib/data/sessions";
 import type { ActionRow, SessionTypeRow, VersionRow } from "@/lib/types";
@@ -145,6 +143,22 @@ export function TrackLogPane({
     [versions],
   );
 
+  // Which session each bounce came out of — the one running when it was
+  // uploaded, or just ended. Derived from the two timestamps every render
+  // (`sessionForExport`), so there is no link to maintain and none to go
+  // stale when a session is edited or deleted. A reference track is not this
+  // song's output.
+  const outputsBySession = useMemo(() => {
+    const map = new Map<string, string[]>();
+    for (const version of versions) {
+      if (version.kind === "reference") continue;
+      const session = sessionForExport(version.created_at, sessions);
+      if (!session) continue;
+      map.set(session.id, [...(map.get(session.id) ?? []), version.label]);
+    }
+    return map;
+  }, [versions, sessions]);
+
   const entries = useMemo<Entry[]>(() => {
     const all: Entry[] = [
       ...versions.map((v) => ({
@@ -176,27 +190,9 @@ export function TrackLogPane({
 
   const upload = async () => {
     if (!file) return;
-    const finalLabel = label.trim() || bounceLabelFromFileName(file.name);
-    const ext = file.name.split(".").pop() ?? "bin";
-    const key = `${trackId}/${Date.now()}-${crypto.randomUUID()}.${ext}`;
-    // Derived rather than taken from File.type: iCloud hands Safari files with
-    // an empty type, which Storage rejects. See src/lib/audio-upload.ts.
-    const contentType = audioContentType(file);
     setUploading(true);
     try {
-      const supabase = getBrowserSupabase();
-      const { error } = await supabase.storage
-        .from("track-audio")
-        .upload(key, audioUploadBody(file, contentType), { contentType });
-      if (error) throw new Error(audioUploadErrorMessage(error, contentType));
-
-      const duration = await readAudioDuration(file);
-      await addVersionRecord({
-        trackId,
-        label: finalLabel,
-        storagePath: key,
-        durationSeconds: duration,
-      });
+      await uploadBounce({ trackId, file, label });
       setFile(null);
       setLabel("");
       // The native picker keeps showing the last file unless it is cleared.
@@ -307,6 +303,7 @@ export function TrackLogPane({
                   <SessionEntry
                     session={entry.session}
                     sessionTypes={sessionTypes}
+                    outputs={outputsBySession.get(entry.session.id) ?? NO_OUTPUTS}
                     variant={variant}
                   />
                 ) : (
@@ -421,16 +418,22 @@ function entryKey(entry: Entry): string {
   return `t-${entry.task.id}`;
 }
 
+const NO_OUTPUTS: string[] = [];
+
 function SessionEntry({
   session,
   sessionTypes,
+  outputs,
   variant,
 }: {
   session: TrackSessionWithActivities;
   sessionTypes: SessionTypeRow[];
+  /** Labels of the bounces uploaded during or just after this session. */
+  outputs: string[];
   variant: "desktop" | "mobile";
 }) {
   const hasDetail =
+    !!session.goal?.trim() ||
     session.activities.length > 0 ||
     !!session.notes_md ||
     session.progress_impact_rating != null ||
@@ -447,6 +450,15 @@ function SessionEntry({
         <AudioLines className="h-3.5 w-3.5 text-muted-foreground" />
         {formatDuration(sessionSeconds(session))}
       </span>
+      {outputs.length > 0 && (
+        // What the sitting left behind, said as fact: a bounce arrived while
+        // it ran or right after. It says nothing about how good it is.
+        <span className="flex min-w-0 items-center gap-1 text-muted-foreground">
+          <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden />
+          <span className="sr-only">Bounced: </span>
+          <span className="min-w-0 truncate">{outputs.join(", ")}</span>
+        </span>
+      )}
     </div>
   );
 
@@ -516,6 +528,8 @@ function SessionEntry({
           ))}
         </div>
       )}
+
+      <SessionGoal goal={session.goal} achieved={session.goal_achieved} className="mt-2" />
 
       {session.notes_md && (
         <div className="prose prose-sm mt-2 max-w-none text-xs text-muted-foreground [&_p]:my-0.5 [&_strong]:text-foreground">

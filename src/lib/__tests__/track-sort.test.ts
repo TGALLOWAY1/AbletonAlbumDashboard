@@ -102,13 +102,17 @@ describe("sortTracks", () => {
     expect(sortTracks(tracks).map((t) => t.id)).toEqual(["b", "a"]);
   });
 
-  it("sorts by progress descending", () => {
+  it("sorts by hours remaining, least first, unestimated last", () => {
     const tracks = [
-      track({ id: "a", stages: [{ percent: 20 } as never] }),
-      track({ id: "b", stages: [{ percent: 90 } as never] }),
+      track({ id: "a", hoursRemaining: 12 }),
+      track({ id: "b", hoursRemaining: null }),
+      track({ id: "c", hoursRemaining: 0.5 }),
     ];
-    const sorted = sortTracks(tracks, "progress");
-    expect(sorted[0].id).toBe("b");
+    expect(sortTracks(tracks, "remaining").map((t) => t.id)).toEqual(["c", "a", "b"]);
+  });
+
+  it("reads an old ?sort=progress link as least work left", () => {
+    expect(parseTrackSort("progress")).toBe("remaining");
   });
 
   it("sorts by name case-insensitively, ascending", () => {

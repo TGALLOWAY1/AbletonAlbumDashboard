@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { getTracksByStatus } from "@/lib/data/tracks";
+import { getPinnedTracks, getTracksByStatus } from "@/lib/data/tracks";
 import { getSessionCountsByTrackSince } from "@/lib/data/sessions";
 import { getSessionTypes } from "@/lib/data/session-types";
 import { recommendTrack } from "@/lib/recommend";
+import { formatHoursRemaining } from "@/lib/estimates";
+import { MILESTONE_SHORT_LABELS, trackMilestone } from "@/lib/milestones";
 import { logSupabaseError } from "@/lib/supabase/log-error";
 import { SidebarFocusLink } from "@/components/sidebar-focus-link";
 import { StartSessionButton } from "@/components/start-session-button";
@@ -24,12 +26,13 @@ import { StartSessionButton } from "@/components/start-session-button";
  */
 async function loadFocusPanel() {
   try {
-    const [active, sessionTypes, recentCounts] = await Promise.all([
+    const [pinned, active, sessionTypes, recentCounts] = await Promise.all([
+      getPinnedTracks(),
       getTracksByStatus("active"),
       getSessionTypes(),
       getSessionCountsByTrackSince(7),
     ]);
-    return { active, sessionTypes, recentCounts };
+    return { pinned, active, sessionTypes, recentCounts };
   } catch (e) {
     logSupabaseError("SidebarFocusPanel", e);
     return null;
@@ -40,8 +43,14 @@ export async function SidebarFocusPanel() {
   const data = await loadFocusPanel();
   // No recommendation to offer, but starting a session never depended on one.
   if (!data) return <SidebarFocusLink />;
-  const { active, sessionTypes, recentCounts } = data;
-  const recommendation = recommendTrack(active, recentCounts);
+  const { pinned, active, sessionTypes, recentCounts } = data;
+  // The top of the shortlist is the song that matters most — the same one
+  // the dashboard's Current Track card opens on. Only with nothing pinned
+  // does the panel fall back to suggesting one.
+  const top = pinned[0];
+  const recommendation = top
+    ? { track: top, nextTask: top.nextTask }
+    : recommendTrack(active, recentCounts);
 
   return (
     <section className="rounded-lg border border-border bg-surface p-4">
@@ -52,9 +61,20 @@ export async function SidebarFocusPanel() {
 
       {recommendation ? (
         <>
-          <div className="mt-3 text-xs text-muted-foreground">Today&apos;s Focus</div>
-          <div className="mt-1 text-sm font-semibold leading-tight">
+          <div className="mt-3 text-xs text-muted-foreground">
+            {top ? "Current track" : "Suggested track"}
+          </div>
+          <Link
+            href={`/tracks/${recommendation.track.id}`}
+            className="mt-1 block text-sm font-semibold leading-tight hover:underline"
+          >
             {recommendation.track.name}
+          </Link>
+          <div className="mt-0.5 text-xs text-muted-foreground">
+            {MILESTONE_SHORT_LABELS[trackMilestone(recommendation.track)]} ·{" "}
+            <span className="tabular-nums">
+              {formatHoursRemaining(recommendation.track.hoursRemaining)}
+            </span>
           </div>
           <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
             {recommendation.nextTask

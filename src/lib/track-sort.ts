@@ -1,4 +1,4 @@
-import { progressFromStages, type TrackWithDetails } from "@/lib/types";
+import type { TrackWithDetails } from "@/lib/types";
 
 /**
  * Sort control for the /tracks library. Grouping by album
@@ -8,7 +8,7 @@ import { progressFromStages, type TrackWithDetails } from "@/lib/types";
  */
 export const TRACK_SORT_KEYS = [
   "last_worked",
-  "progress",
+  "remaining",
   "name",
   "bpm",
   "created",
@@ -18,7 +18,7 @@ export type TrackSortKey = (typeof TRACK_SORT_KEYS)[number];
 /** Same order the control lists them in. */
 export const TRACK_SORT_OPTIONS: Array<{ value: TrackSortKey; label: string }> = [
   { value: "last_worked", label: "Last worked" },
-  { value: "progress", label: "Progress" },
+  { value: "remaining", label: "Least work left" },
   { value: "name", label: "Name" },
   { value: "bpm", label: "BPM" },
   { value: "created", label: "Date added" },
@@ -36,7 +36,10 @@ export type TrackSortSearchParams = {
  * the one field to read.
  */
 export function parseTrackSort(value: string | string[] | undefined): TrackSortKey {
-  const v = (Array.isArray(value) ? value[0] : value)?.trim();
+  const raw = (Array.isArray(value) ? value[0] : value)?.trim();
+  // "progress" sorted by the old stage percentages; a saved link to it now
+  // means the nearest thing there is — least estimated work left.
+  const v = raw === "progress" ? "remaining" : raw;
   return TRACK_SORT_KEYS.includes(v as TrackSortKey)
     ? (v as TrackSortKey)
     : DEFAULT_TRACK_SORT;
@@ -57,8 +60,10 @@ function sortValue(track: TrackWithDetails, key: TrackSortKey): Comparable {
   switch (key) {
     case "last_worked":
       return track.last_worked_at ? Date.parse(track.last_worked_at) : null;
-    case "progress":
-      return progressFromStages(track.stages);
+    case "remaining":
+      // Unestimated is null — "put last" — because not knowing how much is
+      // left is not the same as having little left.
+      return track.hoursRemaining ?? null;
     case "name":
       return track.name.trim().toLowerCase();
     case "bpm":
@@ -68,9 +73,12 @@ function sortValue(track: TrackWithDetails, key: TrackSortKey): Comparable {
   }
 }
 
-/** Ascending name; every other key descending (most-recent/highest first). */
+/**
+ * Ascending name and hours remaining (least work left first); every other
+ * key descending (most-recent/highest first).
+ */
 function ascending(key: TrackSortKey): boolean {
-  return key === "name";
+  return key === "name" || key === "remaining";
 }
 
 /**

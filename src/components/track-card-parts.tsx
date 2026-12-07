@@ -298,16 +298,6 @@ export function TaskBar({
   );
 }
 
-/** Thin progress strip pinned to the bottom of a cover tile. */
-export function ProgressStrip({ value }: { value: number }) {
-  const pct = Math.max(0, Math.min(100, Math.round(value)));
-  return (
-    <div className="absolute inset-x-0 bottom-0 h-1 bg-foreground/15">
-      <div className="h-full bg-primary" style={{ width: `${pct}%` }} />
-    </div>
-  );
-}
-
 export function NextAction({ description }: { description?: string }) {
   return (
     <div>

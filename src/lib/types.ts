@@ -1,6 +1,9 @@
 import { z } from "zod";
 import type { Database } from "@/lib/database.types";
 import type { SunoExperimentStatus } from "@/lib/suno";
+import type { TrackSection } from "@/lib/arrangement";
+import type { PaletteItem } from "@/lib/palette";
+import type { EstimatePoint } from "@/lib/estimates";
 
 export type TrackRow = Database["public"]["Tables"]["tracks"]["Row"];
 export type StageRow = Database["public"]["Tables"]["track_stages"]["Row"];
@@ -407,6 +410,21 @@ export type TrackWithDetails = TrackRow & {
   // record has one genre, not one per track.
   album: { id: string; title: string | null; genre: string | null } | null;
   sunoExperiment: TrackSunoSummary | null;
+  /**
+   * The user's own estimate of hours left (migration 0040), or null for a
+   * track nobody has estimated — which is never the same as zero. Always the
+   * last entry of `estimates`.
+   */
+  hoursRemaining: number | null;
+  /** Every estimate recorded, oldest first — the trend. */
+  estimates: EstimatePoint[];
+  /** The song's own arrangement, in order. Empty until sections are added. */
+  sections: TrackSection[];
+  /**
+   * The sounds the song needs and whether each exists yet (migration 0041).
+   * Empty until a palette is started — which is "not listed", not "ready".
+   */
+  palette: PaletteItem[];
 };
 
 export function progressFromStages(stages: StageRow[]): number {

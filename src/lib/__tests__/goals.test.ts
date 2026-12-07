@@ -138,8 +138,10 @@ describe("goalLabel", () => {
 
   it("labels the widget's own default goals", () => {
     expect(WIDGETS.goals.defaultConfig.goals.map(goalLabel)).toEqual([
-      "3 sessions this week",
-      "3h of work this week",
+      // Finished songs are the measure, so they lead — over a month.
+      "1 song finished this month",
+      "3 session goals reached this week",
+      "2 sections established this week",
       "5 tasks done this week",
     ]);
   });

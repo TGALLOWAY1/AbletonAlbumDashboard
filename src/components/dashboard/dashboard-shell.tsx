@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/toast";
 import type { LayoutsStatus } from "@/lib/data/dashboard";
 import { stackOrder } from "@/lib/dashboard/grid";
+import { SELECTED_TRACK_PARAM } from "@/lib/dashboard/selection";
 import {
   addWidget,
   duplicateWidget,
@@ -197,7 +198,16 @@ export function DashboardShell({
       setPreviews((prev) => ({ ...prev, [item.id]: node }));
     };
     setPreviews((prev) => ({ ...prev, [item.id]: <WidgetSkeleton name={name} /> }));
-    renderWidgetPreview({ type: item.type, config: item.config, instanceId: item.id })
+    renderWidgetPreview({
+      type: item.type,
+      config: item.config,
+      instanceId: item.id,
+      // Read at the moment of the request rather than tracked in state: the
+      // preview should be about the song its neighbours are showing now.
+      selectedTrackId: new URLSearchParams(window.location.search).get(
+        SELECTED_TRACK_PARAM,
+      ),
+    })
       .then(settle)
       .catch(() =>
         settle(

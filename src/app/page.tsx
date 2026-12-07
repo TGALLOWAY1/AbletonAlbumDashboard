@@ -4,6 +4,7 @@ import { DashboardShell } from "@/components/dashboard/dashboard-shell";
 import { WidgetHost } from "@/components/dashboard/widget-host";
 import { getDashboardLayouts, listTrackOptionsCached } from "@/lib/data/dashboard";
 import { pickActiveLayout } from "@/lib/dashboard/layout";
+import { readSelectedTrackParam } from "@/lib/dashboard/selection";
 import { logSupabaseError } from "@/lib/supabase/log-error";
 import {
   DEFAULT_PROGRESS_TAB,
@@ -15,6 +16,7 @@ export const dynamic = "force-dynamic";
 
 type DashboardSearchParams = {
   layout?: string | string[];
+  track?: string | string[];
   progress?: string | string[];
 };
 
@@ -64,11 +66,20 @@ export default async function DashboardPage({
   ]);
 
   const active = pickActiveLayout(layouts, requested);
+  // Which pinned song the contextual widgets are about. Passed as asked for;
+  // each widget resolves it against the shortlist (`resolveSelectedTrack`),
+  // so a stale id falls back to the top of the list in one place.
+  const selectedTrackId = readSelectedTrackParam(params.track);
 
   const nodes: Record<string, ReactNode> = {};
   for (const item of active.layout.items) {
     nodes[item.id] = (
-      <WidgetHost type={item.type} config={item.config} instanceId={item.id} />
+      <WidgetHost
+        type={item.type}
+        config={item.config}
+        instanceId={item.id}
+        selectedTrackId={selectedTrackId}
+      />
     );
   }
 

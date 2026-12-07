@@ -14,6 +14,8 @@ export type Database = {
     Tables: {
       actions: {
         Row: {
+          priority: string | null;
+          section_id: string | null;
           category: string | null;
           completed_at: string | null;
           created_at: string;
@@ -25,6 +27,8 @@ export type Database = {
           track_id: string | null;
         };
         Insert: {
+          priority?: string | null;
+          section_id?: string | null;
           category?: string | null;
           completed_at?: string | null;
           created_at?: string;
@@ -36,6 +40,8 @@ export type Database = {
           track_id?: string | null;
         };
         Update: {
+          priority?: string | null;
+          section_id?: string | null;
           category?: string | null;
           completed_at?: string | null;
           created_at?: string;
@@ -411,6 +417,10 @@ export type Database = {
       };
       sessions: {
         Row: {
+          workflow: string | null;
+          goal: string | null;
+          goal_achieved: boolean | null;
+          handoff_next: string | null;
           starter_snapshot: Json | null;
           starter_run_id: string | null;
           worked_seconds: number | null;
@@ -436,6 +446,10 @@ export type Database = {
           track_id: string | null;
         };
         Insert: {
+          workflow?: string | null;
+          goal?: string | null;
+          goal_achieved?: boolean | null;
+          handoff_next?: string | null;
           starter_snapshot?: Json | null;
           starter_run_id?: string | null;
           worked_seconds?: number | null;
@@ -461,6 +475,10 @@ export type Database = {
           track_id?: string | null;
         };
         Update: {
+          workflow?: string | null;
+          goal?: string | null;
+          goal_achieved?: boolean | null;
+          handoff_next?: string | null;
           starter_snapshot?: Json | null;
           starter_run_id?: string | null;
           worked_seconds?: number | null;
@@ -584,6 +602,363 @@ export type Database = {
             columns: ["variation_id"];
             isOneToOne: false;
             referencedRelation: "track_variations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      track_estimates: {
+        Row: {
+          created_at: string;
+          hours: number;
+          id: string;
+          session_id: string | null;
+          track_id: string;
+        };
+        Insert: {
+          created_at?: string;
+          hours: number;
+          id?: string;
+          session_id?: string | null;
+          track_id: string;
+        };
+        Update: {
+          created_at?: string;
+          hours?: number;
+          id?: string;
+          session_id?: string | null;
+          track_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "track_estimates_track_id_fkey";
+            columns: ["track_id"];
+            isOneToOne: false;
+            referencedRelation: "tracks";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "track_estimates_session_id_fkey";
+            columns: ["session_id"];
+            isOneToOne: false;
+            referencedRelation: "sessions";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      track_sections: {
+        Row: {
+          bars: number | null;
+          created_at: string;
+          id: string;
+          name: string;
+          notes: string;
+          sort_order: number;
+          status: string;
+          status_changed_at: string;
+          track_id: string;
+        };
+        Insert: {
+          bars?: number | null;
+          created_at?: string;
+          id?: string;
+          name: string;
+          notes?: string;
+          sort_order?: number;
+          status?: string;
+          status_changed_at?: string;
+          track_id: string;
+        };
+        Update: {
+          bars?: number | null;
+          created_at?: string;
+          id?: string;
+          name?: string;
+          notes?: string;
+          sort_order?: number;
+          status?: string;
+          status_changed_at?: string;
+          track_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "track_sections_track_id_fkey";
+            columns: ["track_id"];
+            isOneToOne: false;
+            referencedRelation: "tracks";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      track_palette_items: {
+        Row: {
+          category: string;
+          created_at: string;
+          id: string;
+          name: string;
+          required: boolean;
+          section_id: string | null;
+          sort_order: number;
+          source: string;
+          status: string;
+          track_id: string;
+        };
+        Insert: {
+          category: string;
+          created_at?: string;
+          id?: string;
+          name: string;
+          required?: boolean;
+          section_id?: string | null;
+          sort_order?: number;
+          source?: string;
+          status?: string;
+          track_id: string;
+        };
+        Update: {
+          category?: string;
+          created_at?: string;
+          id?: string;
+          name?: string;
+          required?: boolean;
+          section_id?: string | null;
+          sort_order?: number;
+          source?: string;
+          status?: string;
+          track_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "track_palette_items_track_id_fkey";
+            columns: ["track_id"];
+            isOneToOne: false;
+            referencedRelation: "tracks";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "track_palette_items_section_id_fkey";
+            columns: ["section_id"];
+            isOneToOne: false;
+            referencedRelation: "track_sections";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      track_reference_sections: {
+        Row: {
+          bars: number | null;
+          created_at: string;
+          energy: number | null;
+          id: string;
+          name: string;
+          notes: string;
+          sort_order: number;
+          track_id: string;
+        };
+        Insert: {
+          bars?: number | null;
+          created_at?: string;
+          energy?: number | null;
+          id?: string;
+          name: string;
+          notes?: string;
+          sort_order?: number;
+          track_id: string;
+        };
+        Update: {
+          bars?: number | null;
+          created_at?: string;
+          energy?: number | null;
+          id?: string;
+          name?: string;
+          notes?: string;
+          sort_order?: number;
+          track_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "track_reference_sections_track_id_fkey";
+            columns: ["track_id"];
+            isOneToOne: false;
+            referencedRelation: "tracks";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      track_observations: {
+        Row: {
+          action_id: string | null;
+          category: string;
+          created_at: string;
+          id: string;
+          label: string;
+          note: string;
+          section_id: string | null;
+          section_name: string;
+          status: string;
+          status_changed_at: string | null;
+          time_seconds: number | null;
+          track_id: string;
+          version_id: string | null;
+          version_label: string;
+        };
+        Insert: {
+          action_id?: string | null;
+          category: string;
+          created_at?: string;
+          id?: string;
+          label: string;
+          note?: string;
+          section_id?: string | null;
+          section_name?: string;
+          status?: string;
+          status_changed_at?: string | null;
+          time_seconds?: number | null;
+          track_id: string;
+          version_id?: string | null;
+          version_label?: string;
+        };
+        Update: {
+          action_id?: string | null;
+          category?: string;
+          created_at?: string;
+          id?: string;
+          label?: string;
+          note?: string;
+          section_id?: string | null;
+          section_name?: string;
+          status?: string;
+          status_changed_at?: string | null;
+          time_seconds?: number | null;
+          track_id?: string;
+          version_id?: string | null;
+          version_label?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "track_observations_track_id_fkey";
+            columns: ["track_id"];
+            isOneToOne: false;
+            referencedRelation: "tracks";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "track_observations_version_id_fkey";
+            columns: ["version_id"];
+            isOneToOne: false;
+            referencedRelation: "track_versions";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "track_observations_section_id_fkey";
+            columns: ["section_id"];
+            isOneToOne: false;
+            referencedRelation: "track_sections";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "track_observations_action_id_fkey";
+            columns: ["action_id"];
+            isOneToOne: false;
+            referencedRelation: "actions";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      track_listens: {
+        Row: {
+          id: string;
+          listened_at: string;
+          track_id: string;
+          version_id: string | null;
+        };
+        Insert: {
+          id?: string;
+          listened_at?: string;
+          track_id: string;
+          version_id?: string | null;
+        };
+        Update: {
+          id?: string;
+          listened_at?: string;
+          track_id?: string;
+          version_id?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "track_listens_track_id_fkey";
+            columns: ["track_id"];
+            isOneToOne: false;
+            referencedRelation: "tracks";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "track_listens_version_id_fkey";
+            columns: ["version_id"];
+            isOneToOne: false;
+            referencedRelation: "track_versions";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      quick_capture_tags: {
+        Row: {
+          category: string;
+          created_at: string;
+          id: string;
+          label: string;
+          owner_id: string;
+          sort_order: number;
+        };
+        Insert: {
+          category: string;
+          created_at?: string;
+          id?: string;
+          label: string;
+          owner_id: string;
+          sort_order?: number;
+        };
+        Update: {
+          category?: string;
+          created_at?: string;
+          id?: string;
+          label?: string;
+          owner_id?: string;
+          sort_order?: number;
+        };
+        Relationships: [
+        ];
+      };
+      track_parked_ideas: {
+        Row: {
+          body: string;
+          category: string | null;
+          created_at: string;
+          estimated_minutes: number | null;
+          id: string;
+          track_id: string;
+        };
+        Insert: {
+          body: string;
+          category?: string | null;
+          created_at?: string;
+          estimated_minutes?: number | null;
+          id?: string;
+          track_id: string;
+        };
+        Update: {
+          body?: string;
+          category?: string | null;
+          created_at?: string;
+          estimated_minutes?: number | null;
+          id?: string;
+          track_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "track_parked_ideas_track_id_fkey";
+            columns: ["track_id"];
+            isOneToOne: false;
+            referencedRelation: "tracks";
             referencedColumns: ["id"];
           },
         ];
@@ -1137,6 +1512,11 @@ export type Database = {
       };
       tracks: {
         Row: {
+          completion_mode_at: string | null;
+          finished_at: string | null;
+          final_version_id: string | null;
+          reference_name: string | null;
+          milestone: string | null;
           album_id: string | null;
           als_file_path: string | null;
           bpm: number | null;
@@ -1156,6 +1536,11 @@ export type Database = {
           updated_at: string;
         };
         Insert: {
+          completion_mode_at?: string | null;
+          finished_at?: string | null;
+          final_version_id?: string | null;
+          reference_name?: string | null;
+          milestone?: string | null;
           album_id?: string | null;
           als_file_path?: string | null;
           bpm?: number | null;
@@ -1175,6 +1560,11 @@ export type Database = {
           updated_at?: string;
         };
         Update: {
+          completion_mode_at?: string | null;
+          finished_at?: string | null;
+          final_version_id?: string | null;
+          reference_name?: string | null;
+          milestone?: string | null;
           album_id?: string | null;
           als_file_path?: string | null;
           bpm?: number | null;

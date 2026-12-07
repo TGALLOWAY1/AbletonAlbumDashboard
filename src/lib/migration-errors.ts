@@ -171,3 +171,24 @@ export const MIGRATION_0039_MISSING_MESSAGE =
   "This needs supabase/migrations/0039_pad_layouts.sql applied to your " +
   "Supabase project — pad layouts have nowhere to save yet. Run it, then " +
   "try again. (Export JSON keeps a copy in the meantime.)";
+
+export const MIGRATION_0040_MISSING_MESSAGE =
+  "This needs supabase/migrations/0040_completion_foundation.sql applied to " +
+  "your Supabase project — milestones, hours-remaining estimates, " +
+  "arrangement sections and session hand-offs have nowhere to save yet. Run " +
+  "it, then try again.";
+
+export const MIGRATION_0041_MISSING_MESSAGE =
+  "This needs supabase/migrations/0041_production_workflows.sql applied to " +
+  "your Supabase project — the sound palette, reference structures and " +
+  "section tasks have nowhere to save yet. Run it, then try again.";
+
+export const MIGRATION_0042_MISSING_MESSAGE =
+  "This needs supabase/migrations/0042_listen_identify.sql applied to your " +
+  "Supabase project — listening observations, listens and task priority " +
+  "have nowhere to save yet. Run it, then try again.";
+
+export const MIGRATION_0043_MISSING_MESSAGE =
+  "This needs supabase/migrations/0043_completion_system.sql applied to your " +
+  "Supabase project — completion mode, the parking lot and the finished " +
+  "date have nowhere to save yet. Run it, then try again.";
