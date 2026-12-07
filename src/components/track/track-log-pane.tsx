@@ -36,6 +36,7 @@ import {
 } from "@/app/actions/track-todos";
 import { useToast } from "@/components/toast";
 import { SessionActions } from "@/components/sessions/session-actions";
+import { SessionGoal } from "@/components/sessions/session-goal";
 import { PRODUCTION_ACTIVITIES } from "@/lib/production-activities";
 import type { TrackSessionWithActivities } from "@/lib/data/sessions";
 import type { ActionRow, SessionTypeRow, VersionRow } from "@/lib/types";
@@ -432,6 +433,7 @@ function SessionEntry({
   variant: "desktop" | "mobile";
 }) {
   const hasDetail =
+    !!session.goal?.trim() ||
     session.activities.length > 0 ||
     !!session.notes_md ||
     session.progress_impact_rating != null ||
@@ -526,6 +528,8 @@ function SessionEntry({
           ))}
         </div>
       )}
+
+      <SessionGoal goal={session.goal} achieved={session.goal_achieved} className="mt-2" />
 
       {session.notes_md && (
         <div className="prose prose-sm mt-2 max-w-none text-xs text-muted-foreground [&_p]:my-0.5 [&_strong]:text-foreground">

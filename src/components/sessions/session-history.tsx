@@ -11,6 +11,7 @@ import { listTrackOptions } from "@/lib/data/tracks";
 import { getSessionTypes } from "@/lib/data/session-types";
 import { StarterHistorySummary } from "@/components/session-starters/history-summary";
 import { MarkdownBody } from "@/components/markdown-body";
+import { SessionGoal } from "@/components/sessions/session-goal";
 import type { Json } from "@/lib/database.types";
 
 type SessionRow = {
@@ -27,6 +28,9 @@ type SessionRow = {
   enjoyment_rating: number | null;
   improved: string | null;
   still_broken: string | null;
+  /** Migration 0040; absent on a database without it. */
+  goal?: string | null;
+  goal_achieved?: boolean | null;
   track: { name: string; owner_id: string } | null;
   session_type: { name: string; color: string } | null;
 };
@@ -155,6 +159,7 @@ export async function SessionHistory() {
                     />
                   </div>
                 </div>
+                <SessionGoal goal={s.goal} achieved={s.goal_achieved} />
                 {(s.improved || s.still_broken) && (
                   <div className="grid gap-2 text-xs sm:grid-cols-2">
                     {s.improved && (

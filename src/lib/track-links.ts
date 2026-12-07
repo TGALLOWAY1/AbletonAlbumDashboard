@@ -34,9 +34,16 @@ export function trackReviewHref(trackId: string): string {
   return listenHref(trackId);
 }
 
-/** The track log, where bounces are uploaded. */
+/**
+ * The track log, where bounces are uploaded.
+ *
+ * `?tab=history` as well as the fragment: on a phone `/tracks/[id]` redirects
+ * to `/m/[trackId]`, which shows one pane at a time and picks it from that
+ * param (`paneForLegacyTab`). The fragment alone landed on the Tasks pane,
+ * where there is no `#history` to scroll to.
+ */
 export function trackBouncesHref(trackId: string): string {
-  return `/tracks/${trackId}#history`;
+  return `/tracks/${trackId}?tab=history#history`;
 }
 
 /**
