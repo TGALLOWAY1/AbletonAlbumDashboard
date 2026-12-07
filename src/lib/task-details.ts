@@ -1,6 +1,6 @@
 /**
  * The two optional facts a task can carry beyond its description: how long it
- * is expected to take, and which of the five production stages it belongs to.
+ * is expected to take, and which of the six production milestones it belongs to.
  *
  * Both columns have existed since migration 0001 (`actions.estimated_minutes`,
  * `actions.category`) and `attachDetails` has always summed the first into
@@ -18,11 +18,16 @@
  * a stage that does not exist.
  */
 
-import {
-  STAGE_KEYS,
-  type ActionRow,
-  type StageKey,
-} from "@/lib/types";
+import { isMilestoneKey, toMilestoneKey, type MilestoneKey } from "@/lib/milestones";
+import type { ActionRow } from "@/lib/types";
+
+/**
+ * A task's stage is one of the six production milestones (`milestones.ts`) —
+ * the same vocabulary a track's own milestone uses, so "this is a mixing
+ * task" and "this song is at mixing" are one word. The alias keeps the name
+ * the task surfaces were written against.
+ */
+export type StageKey = MilestoneKey;
 
 /**
  * The ceiling on a single task's estimate, in minutes — ten hours.
@@ -35,22 +40,22 @@ import {
  */
 export const MAX_ESTIMATE_MINUTES = 600;
 
-/** Is this one of the five production stages? */
+/** Is this one of the six production milestones? */
 export function isStageKey(value: unknown): value is StageKey {
-  return (
-    typeof value === "string" && (STAGE_KEYS as readonly string[]).includes(value)
-  );
+  return isMilestoneKey(value);
 }
 
 /**
  * Read a stored `actions.category` as a stage, or as nothing.
  *
- * Anything that is not one of the five keys — null, a legacy value, the
+ * Anything that is not one of the six keys (or their two old names) — null, a legacy value, the
  * `"suno"` marker — comes back as `null`, which is what stops an unknown
  * category from being rendered as a stage chip.
  */
 export function toStageKey(value: string | null | undefined): StageKey | null {
-  return isStageKey(value) ? value : null;
+  // Through `toMilestoneKey`, so a task filed under the old "idea" or
+  // "mastering" stage still shows its chip (as Ideation / Finish).
+  return toMilestoneKey(value);
 }
 
 /**

@@ -3,6 +3,8 @@ import { OWNER_ID } from "@/lib/owner";
 import { isMissingColumn, isMissingTable } from "@/lib/migration-errors";
 import type { SunoExperimentStatus } from "@/lib/suno";
 import { countStepNotes } from "@/lib/step-notes";
+import { sectionFromRow, type TrackSection } from "@/lib/arrangement";
+import type { EstimatePoint } from "@/lib/estimates";
 import {
   comparePinPosition,
   finishingStepsFromRows,
@@ -102,6 +104,34 @@ async function selectOpenActions(
   return openActions().order("created_at", { ascending: true });
 }
 
+let warnedMissingFoundation = false;
+
+/**
+ * A read of one of migration 0040's tables. A database without the migration
+ * has no estimates and no sections — which is exactly what an empty list
+ * says — so a missing table degrades (and names the file, once). Any other
+ * failure is thrown: "Unestimated" over a real estimate would be a wrong
+ * answer, not a missing one.
+ */
+function rowsOrMissing<T>(
+  res: { data: T[] | null; error: unknown },
+  what: string,
+): T[] {
+  if (!res.error) return res.data ?? [];
+  if (isMissingTable(res.error)) {
+    if (!warnedMissingFoundation) {
+      warnedMissingFoundation = true;
+      console.warn(
+        `[tracks] ${what} is missing — apply supabase/migrations/` +
+          "0040_completion_foundation.sql to enable hours-remaining " +
+          "estimates and arrangement sections.",
+      );
+    }
+    return [];
+  }
+  throw res.error;
+}
+
 async function attachDetails(tracks: TrackRow[]): Promise<TrackWithDetails[]> {
   if (tracks.length === 0) return [];
   const supabase = getServerSupabase();
@@ -123,6 +153,8 @@ async function attachDetails(tracks: TrackRow[]): Promise<TrackWithDetails[]> {
     finishingRes,
     variationsRes,
     stepNotesRes,
+    estimatesRes,
+    sectionsRes,
   ] =
     await Promise.all([
       supabase.from("track_stages").select("*").in("track_id", ids),
@@ -162,6 +194,19 @@ async function attachDetails(tracks: TrackRow[]): Promise<TrackWithDetails[]> {
         .from("track_step_notes")
         .select("track_id, variation_id, step_key")
         .in("track_id", ids),
+      // Migration 0040. The whole log, oldest first: the newest row per
+      // track is the current estimate and the rest is its trend.
+      supabase
+        .from("track_estimates")
+        .select("track_id, hours, session_id, created_at")
+        .in("track_id", ids)
+        .order("created_at", { ascending: true }),
+      supabase
+        .from("track_sections")
+        .select("*")
+        .in("track_id", ids)
+        .order("sort_order", { ascending: true })
+        .order("created_at", { ascending: true }),
     ]);
 
   // Stages and tasks are what a track's progress, next step and open count
@@ -269,6 +314,23 @@ async function attachDetails(tracks: TrackRow[]): Promise<TrackWithDetails[]> {
     );
     variationsByTrack.set(v.track_id, list);
   });
+  const estimatesByTrack = new Map<string, EstimatePoint[]>();
+  rowsOrMissing(estimatesRes, "track_estimates").forEach((row) => {
+    const list = estimatesByTrack.get(row.track_id) ?? [];
+    // `numeric` arrives as a number or a string depending on the driver.
+    list.push({
+      hours: Number(row.hours),
+      at: row.created_at,
+      sessionId: row.session_id,
+    });
+    estimatesByTrack.set(row.track_id, list);
+  });
+  const sectionsByTrack = new Map<string, TrackSection[]>();
+  rowsOrMissing(sectionsRes, "track_sections").forEach((row) => {
+    const list = sectionsByTrack.get(row.track_id) ?? [];
+    list.push(sectionFromRow(row));
+    sectionsByTrack.set(row.track_id, list);
+  });
   const sunoByTrack = new Map<string, TrackSunoSummary>();
   (sunoRes.data ?? []).forEach((e) => {
     sunoByTrack.set(e.track_id, {
@@ -281,8 +343,13 @@ async function attachDetails(tracks: TrackRow[]): Promise<TrackWithDetails[]> {
     });
   });
 
-  return tracks.map((t) => ({
+  return tracks.map((t) => {
+    const estimates = estimatesByTrack.get(t.id) ?? [];
+    return {
     ...t,
+    hoursRemaining: estimates.length > 0 ? estimates[estimates.length - 1].hours : null,
+    estimates,
+    sections: sectionsByTrack.get(t.id) ?? [],
     stages: stagesByTrack.get(t.id) ?? [],
     finishingSteps: finishingStepsFromRows(
       finishingByTrack.get(t.id) ?? [],
@@ -295,7 +362,8 @@ async function attachDetails(tracks: TrackRow[]): Promise<TrackWithDetails[]> {
     estMinutesRemaining: estMinutesByTrack.get(t.id) ?? 0,
     album: (t.album_id && albumById.get(t.album_id)) || null,
     sunoExperiment: sunoByTrack.get(t.id) ?? null,
-  }));
+    };
+  });
 }
 
 export async function getTracksByStatus(

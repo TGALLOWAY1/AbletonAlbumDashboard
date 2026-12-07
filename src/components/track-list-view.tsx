@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { TrackEffort } from "@/components/track-effort";
 import { ChevronRight, MoreVertical, Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -13,11 +14,9 @@ import {
   type SessionStats,
 } from "@/components/track-card-parts";
 import {
-  progressFromStages,
   trackSunoStatus,
   type TrackWithDetails,
 } from "@/lib/types";
-import { cn } from "@/lib/utils";
 import type { ViewSize } from "@/lib/view-mode";
 
 /** Key / tempo pair shown on every list row — omits whichever isn't set. */
@@ -81,7 +80,6 @@ export function TrackListView({
 }
 
 function MediumRow({ track }: { track: TrackWithDetails }) {
-  const progress = progressFromStages(track.stages);
   // Key and tempo rather than a task count: they're what you match a track
   // against the rest of the record by.
   const meta = trackKeyAndBpm(track);
@@ -126,7 +124,7 @@ function MediumRow({ track }: { track: TrackWithDetails }) {
         <TrackTagChips tags={track.tags} max={3} className="mt-1" />
       </div>
 
-      <ProgressMeter value={progress} className="hidden sm:flex" />
+      <TrackEffort track={track} layout="inline" className="hidden sm:inline" />
 
       <Button asChild variant="ghost" size="icon" className="h-8 w-8 shrink-0">
         <Link href={`/focus/${track.id}`} aria-label={`Focus on ${track.name}`}>
@@ -150,7 +148,6 @@ function MediumRow({ track }: { track: TrackWithDetails }) {
 
 // Whole row is a single link — no nested interactive elements at this density.
 function CompactRow({ track }: { track: TrackWithDetails }) {
-  const progress = progressFromStages(track.stages);
   const meta = trackKeyAndBpm(track);
 
   return (
@@ -173,27 +170,8 @@ function CompactRow({ track }: { track: TrackWithDetails }) {
         </span>
       )}
       <TrackStatusBadge status={track.status} className="hidden shrink-0 sm:inline-flex" />
-      <ProgressMeter value={progress} className="hidden sm:flex" />
+      <TrackEffort track={track} layout="inline" className="hidden sm:inline" />
       <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
     </Link>
-  );
-}
-
-function ProgressMeter({
-  value,
-  className,
-}: {
-  value: number;
-  className?: string;
-}) {
-  return (
-    <div className={cn("flex shrink-0 items-center gap-2", className)}>
-      <div className="h-1.5 w-20 overflow-hidden rounded-full bg-surface-2">
-        <div className="h-full bg-primary" style={{ width: `${value}%` }} />
-      </div>
-      <span className="w-9 text-right text-xs font-medium tabular-nums text-muted-foreground">
-        {value}%
-      </span>
-    </div>
   );
 }

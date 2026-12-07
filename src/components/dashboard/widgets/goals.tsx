@@ -2,14 +2,17 @@ import { Target } from "lucide-react";
 import { GoalsList } from "@/components/dashboard/widgets/goals-list";
 import { WidgetBody, WidgetEmpty, WidgetHeader } from "@/components/dashboard/widget-parts";
 import { trimSeriesToDays } from "@/lib/analytics";
-import { fetchAnalyticsDataCached } from "@/lib/data/dashboard";
+import { fetchAnalyticsDataCached, fetchOutcomeEventsCached } from "@/lib/data/dashboard";
 import { WIDGETS, type WidgetProps } from "@/lib/dashboard/widgets";
 
 /** The longest window a goal can have is a calendar month. */
 const LONGEST_PERIOD_DAYS = 31;
 
 /**
- * Goals — targets for the week or the month, counted from what was logged.
+ * Weekly Outcomes — targets for the week or the month, counted from what
+ * actually happened. The defaults measure outcomes (a session goal reached, a
+ * section established, a task finished) rather than attendance; sessions,
+ * minutes and days worked are still there to pick.
  *
  * A goal is three settings on this widget and nothing else. There is no goals
  * table and nothing is incremented: progress is measured off the session and
@@ -30,7 +33,7 @@ export async function GoalsWidget({ config }: WidgetProps<"goals">) {
             icon={Target}
             // Two rows tall there is room for the words or the icon, not both.
             className="min-h-0 dash-stack:min-h-24 [&>span]:hidden widget-h3:[&>span]:flex dash-stack:[&>span]:flex"
-            title="No goals set"
+            title="No targets set"
             hint="Add one in this widget's settings: Customize, then its “…” menu."
           />
         </WidgetBody>
@@ -38,13 +41,22 @@ export async function GoalsWidget({ config }: WidgetProps<"goals">) {
     );
   }
 
-  const { sessions, taskCompletions } = await fetchAnalyticsDataCached();
+  // The outcome series is only read when a target asks for it, so a widget of
+  // plain activity goals costs what it always did.
+  const wantsOutcomes = config.goals.some((g) =>
+    ["goals_reached", "sections", "bounces"].includes(g.metric),
+  );
+  const [{ sessions, taskCompletions }, outcomes] = await Promise.all([
+    fetchAnalyticsDataCached(),
+    wantsOutcomes ? fetchOutcomeEventsCached() : Promise.resolve([]),
+  ]);
   const now = new Date();
 
   return (
     <GoalsList
       title={title}
       goals={config.goals}
+      outcomes={outcomes}
       sessions={trimSeriesToDays(sessions, (s) => s.startedAt, LONGEST_PERIOD_DAYS, now)}
       taskCompletions={trimSeriesToDays(
         taskCompletions,

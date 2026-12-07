@@ -2,16 +2,20 @@
 
 import { useMemo } from "react";
 import {
+  AudioLines,
   CalendarDays,
   CheckCircle2,
   Clock,
+  Flag,
   Headphones,
+  LayoutList,
   ListChecks,
   type LucideIcon,
 } from "lucide-react";
 import { WidgetBody, WidgetHeader } from "@/components/dashboard/widget-parts";
 import type { AnalyticsSession, AnalyticsTaskCompletion } from "@/lib/analytics";
 import type { Goal, GoalMetric } from "@/lib/dashboard/widgets";
+import type { OutcomeEvent } from "@/lib/outcomes";
 import { daysLeftText, goalLabel, goalsProgress, type GoalProgress } from "@/lib/goals";
 import { useIsClient } from "@/lib/use-is-client";
 import { cn } from "@/lib/utils";
@@ -21,6 +25,9 @@ const METRIC_ICONS: Record<GoalMetric, LucideIcon> = {
   minutes: Clock,
   tasks: ListChecks,
   days: CalendarDays,
+  goals_reached: Flag,
+  sections: LayoutList,
+  bounces: AudioLines,
 };
 
 export function GoalsList({
@@ -28,11 +35,13 @@ export function GoalsList({
   goals,
   sessions,
   taskCompletions,
+  outcomes,
 }: {
   title: string;
   goals: Goal[];
   sessions: AnalyticsSession[];
   taskCompletions: AnalyticsTaskCompletion[];
+  outcomes: OutcomeEvent[];
 }) {
   // "This week" starts on the reader's Monday, so nothing is measured until
   // the browser is rendering — see `useIsClient`. The rows are drawn straight
@@ -48,9 +57,15 @@ export function GoalsList({
   const progress = useMemo(
     () =>
       isClient
-        ? goalsProgress({ goals, sessions, tasks: taskCompletions, now: new Date() })
+        ? goalsProgress({
+            goals,
+            sessions,
+            tasks: taskCompletions,
+            outcomes,
+            now: new Date(),
+          })
         : null,
-    [isClient, goals, sessions, taskCompletions],
+    [isClient, goals, sessions, taskCompletions, outcomes],
   );
   const met = progress?.filter((p) => p.done).length;
 

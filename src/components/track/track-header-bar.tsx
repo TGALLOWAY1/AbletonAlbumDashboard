@@ -9,7 +9,8 @@ import { SunoStatusToggle } from "@/components/suno-status-toggle";
 import { TrackAlbumSelect } from "@/components/track-album-select";
 import { ManualSessionEntry } from "@/components/manual-session-dialog";
 import { PinTrackButton } from "@/components/track/pin-track-button";
-import { TrackStageStrip } from "@/components/track/track-stage-strip";
+import { TrackMilestoneStrip } from "@/components/track/track-milestone-strip";
+import { trackMilestone } from "@/lib/milestones";
 import {
   isPinnableStatus,
   isTrackPinned,
@@ -174,9 +175,13 @@ export function TrackHeaderBar({
         </div>
       </div>
 
-      <TrackStageStrip
+      <TrackMilestoneStrip
         trackId={track.id}
-        stages={track.stages}
+        trackName={track.name}
+        milestone={trackMilestone(track)}
+        hoursRemaining={track.hoursRemaining}
+        taskMinutes={track.estMinutesRemaining}
+        sections={track.sections}
         variant={variant}
       />
 

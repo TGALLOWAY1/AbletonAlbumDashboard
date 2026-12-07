@@ -411,6 +411,9 @@ export type Database = {
       };
       sessions: {
         Row: {
+          goal: string | null;
+          goal_achieved: boolean | null;
+          handoff_next: string | null;
           starter_snapshot: Json | null;
           starter_run_id: string | null;
           worked_seconds: number | null;
@@ -436,6 +439,9 @@ export type Database = {
           track_id: string | null;
         };
         Insert: {
+          goal?: string | null;
+          goal_achieved?: boolean | null;
+          handoff_next?: string | null;
           starter_snapshot?: Json | null;
           starter_run_id?: string | null;
           worked_seconds?: number | null;
@@ -461,6 +467,9 @@ export type Database = {
           track_id?: string | null;
         };
         Update: {
+          goal?: string | null;
+          goal_achieved?: boolean | null;
+          handoff_next?: string | null;
           starter_snapshot?: Json | null;
           starter_run_id?: string | null;
           worked_seconds?: number | null;
@@ -584,6 +593,89 @@ export type Database = {
             columns: ["variation_id"];
             isOneToOne: false;
             referencedRelation: "track_variations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      track_estimates: {
+        Row: {
+          created_at: string;
+          hours: number;
+          id: string;
+          session_id: string | null;
+          track_id: string;
+        };
+        Insert: {
+          created_at?: string;
+          hours: number;
+          id?: string;
+          session_id?: string | null;
+          track_id: string;
+        };
+        Update: {
+          created_at?: string;
+          hours?: number;
+          id?: string;
+          session_id?: string | null;
+          track_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "track_estimates_track_id_fkey";
+            columns: ["track_id"];
+            isOneToOne: false;
+            referencedRelation: "tracks";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "track_estimates_session_id_fkey";
+            columns: ["session_id"];
+            isOneToOne: false;
+            referencedRelation: "sessions";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      track_sections: {
+        Row: {
+          bars: number | null;
+          created_at: string;
+          id: string;
+          name: string;
+          notes: string;
+          sort_order: number;
+          status: string;
+          status_changed_at: string;
+          track_id: string;
+        };
+        Insert: {
+          bars?: number | null;
+          created_at?: string;
+          id?: string;
+          name: string;
+          notes?: string;
+          sort_order?: number;
+          status?: string;
+          status_changed_at?: string;
+          track_id: string;
+        };
+        Update: {
+          bars?: number | null;
+          created_at?: string;
+          id?: string;
+          name?: string;
+          notes?: string;
+          sort_order?: number;
+          status?: string;
+          status_changed_at?: string;
+          track_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "track_sections_track_id_fkey";
+            columns: ["track_id"];
+            isOneToOne: false;
+            referencedRelation: "tracks";
             referencedColumns: ["id"];
           },
         ];
@@ -1137,6 +1229,7 @@ export type Database = {
       };
       tracks: {
         Row: {
+          milestone: string | null;
           album_id: string | null;
           als_file_path: string | null;
           bpm: number | null;
@@ -1156,6 +1249,7 @@ export type Database = {
           updated_at: string;
         };
         Insert: {
+          milestone?: string | null;
           album_id?: string | null;
           als_file_path?: string | null;
           bpm?: number | null;
@@ -1175,6 +1269,7 @@ export type Database = {
           updated_at?: string;
         };
         Update: {
+          milestone?: string | null;
           album_id?: string | null;
           als_file_path?: string | null;
           bpm?: number | null;

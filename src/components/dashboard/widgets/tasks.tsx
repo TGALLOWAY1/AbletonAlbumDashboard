@@ -3,7 +3,11 @@ import { ArrowUpRight, ListTodo } from "lucide-react";
 import { TasksPanel } from "@/components/dashboard/widgets/tasks-panel";
 import { WidgetBody, WidgetEmpty, WidgetHeader } from "@/components/dashboard/widget-parts";
 import { WIDGETS, type WidgetProps } from "@/lib/dashboard/widgets";
-import { getGeneralTasksCached, listTrackOptionsCached } from "@/lib/data/dashboard";
+import {
+  getContextTrack,
+  getGeneralTasksCached,
+  listTrackOptionsCached,
+} from "@/lib/data/dashboard";
 import { getCompletedActionsForTrack, getOpenActionsForTrack } from "@/lib/data/tracks";
 import type { ActionRow } from "@/lib/types";
 
@@ -33,8 +37,16 @@ const HEADER_ROOM_FOR_TABS = "@md/widget:pr-[12.5rem] dash-stack:pr-4";
  * and completed. Nothing is "in progress"; the next thing to do is the top
  * of the open list.
  */
-export async function TasksWidget({ config }: WidgetProps<"tasks">) {
-  if (config.trackId == null) {
+export async function TasksWidget({ config, selectedTrackId }: WidgetProps<"tasks">) {
+  // Following the dashboard's selection: the list is whichever pinned song
+  // the Current Track card is showing, so the card and its tasks move
+  // together. With nothing pinned there is no selection, and the studio's own
+  // list is a more useful thing to show than an empty box.
+  const follow = config.source === "selected";
+  const followed = follow ? (await getContextTrack(null, selectedTrackId)).track : null;
+  const trackId = follow ? (followed?.id ?? null) : config.trackId;
+
+  if (trackId == null) {
     const tasks = await getGeneralTasksCached();
     return (
       <div className="relative flex min-h-0 flex-1 flex-col">
@@ -57,7 +69,8 @@ export async function TasksWidget({ config }: WidgetProps<"tasks">) {
   // The pickers' lean list (every non-archived track) rather than `getTrack`:
   // all this needs is a name, the page has already asked for the list, and
   // `getTrack` would run the whole details fan-out to produce one string.
-  const track = (await listTrackOptionsCached()).find((t) => t.id === config.trackId);
+  const track =
+    followed ?? (await listTrackOptionsCached()).find((t) => t.id === trackId);
   if (!track) {
     return (
       <>
@@ -82,8 +95,8 @@ export async function TasksWidget({ config }: WidgetProps<"tasks">) {
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
       <WidgetHeader
-        title={track.name}
-        meta="tasks"
+        title={follow ? "Production Tasks" : track.name}
+        meta={follow ? track.name : "tasks"}
         className={HEADER_ROOM_FOR_TABS}
         action={
           <Link

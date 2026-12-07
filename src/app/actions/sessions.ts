@@ -13,6 +13,10 @@ import { starterRunSchema, type StarterRun } from "@/lib/starter-run";
 import { STARTER_MIGRATION_MESSAGE } from "@/lib/session-starters";
 import { isMissingColumn, isMissingTable } from "@/lib/migration-errors";
 import type { Json } from "@/lib/database.types";
+import { hoursSchema, isNewEstimate, roundHours } from "@/lib/estimates";
+import { MAX_NEXT_ACTION_LENGTH, planNextAction } from "@/lib/next-action";
+import { logSupabaseError } from "@/lib/supabase/log-error";
+import { getHandoffContext, type HandoffContext } from "@/lib/data/handoff";
 
 // A session moves the dashboard's widgets and the analytics page's heatmap,
 // figures and history log.
@@ -58,7 +62,121 @@ const completeSchema = z.object({
       }),
     )
     .optional(),
+  // The hand-off (migration 0040). All optional: a session can be logged
+  // with none of it, and nothing here is a journal the user has to keep.
+  goal: z.string().max(500).optional().or(z.literal("")),
+  goalAchieved: z.boolean().nullable().optional(),
+  nextAction: z.string().max(MAX_NEXT_ACTION_LENGTH).optional().or(z.literal("")),
+  hoursRemaining: hoursSchema.nullable().optional(),
 });
+
+/**
+ * The hand-off columns a database without 0040 does not have. The goal used
+ * to be pasted into the notes as a "**Goal:**" line for want of a column, so
+ * that is what a pre-0040 database still gets: the session is saved, the
+ * goal is readable in history, and nothing is lost for the migration being
+ * late.
+ */
+function goalNoteLine(goal: string, achieved: boolean | null | undefined): string {
+  return `**Goal:** ${goal}${
+    achieved == null ? "" : achieved ? " — reached" : " — not reached"
+  }`;
+}
+
+/**
+ * Make the hand-off's "next action" the top of the track's open task list
+ * (see `planNextAction`). Runs after the session row is saved and never
+ * fails it: a session that was logged must not be reported as lost because
+ * reordering a task list hiccupped. The failure is logged and returned as a
+ * warning for the page to show.
+ */
+async function applyNextAction(
+  supabase: ReturnType<typeof getServerSupabase>,
+  trackId: string,
+  text: string,
+): Promise<string | null> {
+  try {
+    const ordered = await supabase
+      .from("actions")
+      .select("id, description")
+      .eq("track_id", trackId)
+      .is("completed_at", null)
+      .order("sort_order", { ascending: true, nullsFirst: false })
+      .order("created_at", { ascending: true });
+    const open = isMissingColumn(ordered.error)
+      ? await supabase
+          .from("actions")
+          .select("id, description")
+          .eq("track_id", trackId)
+          .is("completed_at", null)
+          .order("created_at", { ascending: true })
+      : ordered;
+    if (open.error) throw open.error;
+
+    const plan = planNextAction(open.data ?? [], text);
+    if (plan.kind === "keep") return null;
+
+    let orderedIds = plan.orderedIds;
+    if (plan.kind === "create") {
+      const { data: created, error } = await supabase
+        .from("actions")
+        .insert({ track_id: trackId, owner_id: OWNER_ID, description: plan.description })
+        .select("id")
+        .single();
+      if (error) throw error;
+      orderedIds = [created.id, ...plan.orderedIds];
+    }
+    const results = await Promise.all(
+      orderedIds.map((id, index) =>
+        supabase
+          .from("actions")
+          .update({ sort_order: index })
+          .eq("track_id", trackId)
+          .eq("id", id),
+      ),
+    );
+    const failed = results.find((r) => r.error);
+    if (failed?.error) throw failed.error;
+    return null;
+  } catch (e) {
+    logSupabaseError("[completeSession] next action", e);
+    return "The session was saved, but the next action could not be put at the top of the task list.";
+  }
+}
+
+/** Append to the estimate log when the hand-off changed the figure. */
+async function applyEstimate(
+  supabase: ReturnType<typeof getServerSupabase>,
+  trackId: string,
+  sessionId: string,
+  hours: number,
+): Promise<string | null> {
+  try {
+    const latest = await supabase
+      .from("track_estimates")
+      .select("hours")
+      .eq("track_id", trackId)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (latest.error) throw latest.error;
+    const next = roundHours(hours);
+    if (!isNewEstimate(latest.data ? Number(latest.data.hours) : null, next)) {
+      return null;
+    }
+    const { error } = await supabase
+      .from("track_estimates")
+      .insert({ track_id: trackId, hours: next, session_id: sessionId });
+    if (error) throw error;
+    return null;
+  } catch (e) {
+    if (isMissingTable(e)) {
+      return "The session was saved, but the hours-remaining estimate needs supabase/migrations/0040_completion_foundation.sql applied first.";
+    }
+    logSupabaseError("[completeSession] estimate", e);
+    return "The session was saved, but the hours-remaining estimate could not be recorded.";
+  }
+}
 
 export async function completeSession(input: {
   starterRun?: StarterRun;
@@ -81,7 +199,11 @@ export async function completeSession(input: {
   }>;
   completeAction?: boolean;
   todos?: Array<{ description: string; done: boolean }>;
-}) {
+  goal?: string;
+  goalAchieved?: boolean | null;
+  nextAction?: string;
+  hoursRemaining?: number | null;
+}): Promise<{ id: string; warnings: string[] }> {
   const parsed = completeSchema.parse(input);
   const supabase = getServerSupabase();
 
@@ -147,16 +269,41 @@ export async function completeSession(input: {
     if (parsed.trackId) revalidateTrackSurfaces(parsed.trackId);
     revalidatePath("/session-starters");
     REVALIDATE();
-    return { id: sessionId };
+    return { id: sessionId, warnings: [] };
   }
 
-  const { data: inserted, error: insertErr } = await supabase
+  const goal = (parsed.goal ?? "").trim();
+  const nextAction = (parsed.nextAction ?? "").trim();
+  const handoff = {
+    goal: goal || null,
+    goal_achieved: goal ? (parsed.goalAchieved ?? null) : null,
+    // A snapshot for the history, never read back as the live next action.
+    handoff_next: parsed.trackId && nextAction ? nextAction : null,
+  };
+
+  let insertRes = await supabase
     .from("sessions")
-    .insert(payload)
+    .insert({ ...payload, ...handoff })
     .select("id")
     .single();
-  if (insertErr) throw insertErr;
-  const resolvedSessionId = inserted.id;
+  if (isMissingColumn(insertRes.error)) {
+    // Pre-0040 database: keep the session, and keep the goal where it used
+    // to live — the first line of the notes.
+    console.warn(
+      "[sessions] hand-off columns are missing — apply supabase/migrations/" +
+        "0040_completion_foundation.sql. Saving the goal into the notes instead.",
+    );
+    const notes = [goal ? goalNoteLine(goal, parsed.goalAchieved) : null, payload.notes_md]
+      .filter(Boolean)
+      .join("\n\n");
+    insertRes = await supabase
+      .from("sessions")
+      .insert({ ...payload, notes_md: notes || null })
+      .select("id")
+      .single();
+  }
+  if (insertRes.error) throw insertRes.error;
+  const resolvedSessionId = insertRes.data.id;
 
   // Per-activity time allocation. Only rows carrying signal are persisted —
   // minutes > 0 or a non-empty note.
@@ -193,11 +340,29 @@ export async function completeSession(input: {
     await completeAction(parsed.actionId, parsed.trackId ?? "");
   }
 
+  // The rest of the hand-off, after the session itself is safely stored.
+  const warnings: string[] = [];
+  if (parsed.trackId) {
+    if (nextAction) {
+      const warning = await applyNextAction(supabase, parsed.trackId, nextAction);
+      if (warning) warnings.push(warning);
+    }
+    if (parsed.hoursRemaining != null) {
+      const warning = await applyEstimate(
+        supabase,
+        parsed.trackId,
+        resolvedSessionId,
+        parsed.hoursRemaining,
+      );
+      if (warning) warnings.push(warning);
+    }
+  }
+
   if (parsed.trackId) {
     revalidateTrackSurfaces(parsed.trackId);
   }
   REVALIDATE();
-  return { id: resolvedSessionId };
+  return { id: resolvedSessionId, warnings };
 }
 
 /** Return actionable failures to the lightweight wrap-up without Next masking
@@ -442,4 +607,23 @@ export async function deleteSession(input: { id: string }) {
   }
   REVALIDATE();
   return { id: parsed.id };
+}
+
+/**
+ * The hand-off card's prefill for one track, fetched from the browser once
+ * the session-log page knows which track the stopped session was on. Returns
+ * null rather than throwing: the card then simply starts blank, and logging
+ * the session is never blocked on it.
+ */
+export async function loadHandoffContext(
+  trackId: string,
+): Promise<HandoffContext | null> {
+  const id = z.string().uuid().safeParse(trackId);
+  if (!id.success) return null;
+  try {
+    return await getHandoffContext(id.data);
+  } catch (e) {
+    logSupabaseError("[loadHandoffContext]", e);
+    return null;
+  }
 }

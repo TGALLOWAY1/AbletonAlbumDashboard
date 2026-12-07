@@ -20,14 +20,14 @@ import {
   formatEstimateSummary,
   formatMinutes,
   taskDetails,
+  type StageKey,
 } from "@/lib/task-details";
 import {
-  STAGE_KEYS,
-  STAGE_LABELS,
-  STAGE_SHORT_LABELS,
-  type ActionRow,
-  type StageKey,
-} from "@/lib/types";
+  MILESTONE_KEYS as STAGE_KEYS,
+  MILESTONE_LABELS as STAGE_LABELS,
+  MILESTONE_SHORT_LABELS as STAGE_SHORT_LABELS,
+} from "@/lib/milestones";
+import type { ActionRow } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 type TodoItem = ActionRow & { _temp?: boolean };
@@ -231,7 +231,7 @@ const SIZING: Record<Variant, Sizing> = {
  * song's task list, `null` is the studio list that belongs to no track
  * (migration 0028). The component does not branch on it beyond the heading,
  * the reorder hint and the stage picker — a studio task has no production
- * stage, because the five stages are a song's arc. Everything else is shared:
+ * stage, because the milestones are a song's arc. Everything else is shared:
  * both lists add, tick, edit, estimate, delete and reorder identically, which
  * is the point of them being one component.
  */

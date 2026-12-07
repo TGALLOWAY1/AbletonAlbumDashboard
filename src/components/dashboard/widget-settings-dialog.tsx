@@ -252,7 +252,7 @@ function GoalsField({
       <legend className="mb-1.5 text-sm font-medium">{label}</legend>
       {goals.length === 0 && (
         <p className="text-sm text-muted-foreground">
-          No goals yet. Add one to start measuring against it.
+          No targets yet. Add one to start measuring against it.
         </p>
       )}
       {goals.map((goal, index) => (
@@ -319,11 +319,11 @@ function GoalsField({
           size="sm"
           className="self-start"
           onClick={() =>
-            onChange([...goals, { metric: "sessions", target: 3, period: "week" }])
+            onChange([...goals, { metric: "goals_reached", target: 3, period: "week" }])
           }
         >
           <Plus className="h-3.5 w-3.5" aria-hidden />
-          Add goal
+          Add target
         </Button>
       )}
     </fieldset>

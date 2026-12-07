@@ -27,9 +27,11 @@ Run `pnpm typecheck && pnpm lint && pnpm test` before committing.
 - Both track surfaces are the same **three-surface workspace**: Tasks, Notes and the
   track log. Desktop shows all three side by side in one non-scrolling viewport
   (each pane scrolls itself); mobile shows one at a time behind tabs whose state
-  lives in the URL (`src/lib/track-pane.ts`). Identity, the `.als` path, the five
-  production stages and Start-focus-session all ride in the shared header bar
-  (`src/components/track/track-header-bar.tsx`) because they are status, not work.
+  lives in the URL (`src/lib/track-pane.ts`). Identity, the `.als` path, the six
+  milestones with hours remaining and the arrangement link
+  (`TrackMilestoneStrip`), and Start-focus-session all ride in the shared header
+  bar (`src/components/track/track-header-bar.tsx`) because they are status, not
+  work.
 - There is no "bottleneck" and no "next action". The next thing to do on a track is
   **the top of its open task list** — an ordering, not a stored flag. `nextTask` on
   `TrackWithDetails` is derived in `attachDetails`, and the focus session seeds its
@@ -75,9 +77,13 @@ Run `pnpm typecheck && pnpm lint && pnpm test` before committing.
   unpins it automatically in `setTrackStatus`. `status` means only where a
   track is in its life; nothing caps how many are active. Migration 0027 also
   dropped the never-wired one-track `is_focus` flag from 0012.
-- The shortlist is the Pinned Tracks widget
-  (`src/components/dashboard/widgets/pinned-tracks-list.tsx`): compact rows
-  with dividers, since the widget is already a card. A row's chevron opens a
+- The shortlist is the Finish Five Pipeline widget (type `pinned-tracks`,
+  `src/components/dashboard/widgets/pinned-tracks-list.tsx`): compact rows
+  with dividers, since the widget is already a card. A row prints milestone,
+  next action and hours remaining; pressing its name **selects** the track for
+  the dashboard (see "Completion model") rather than opening it — Open is in
+  the row's detail. The header's sort menu (`src/lib/pipeline.ts`) is a view,
+  not a write: the drag handle only shows in Priority, the hand-set order. A row's chevron opens a
   short inline detail (next task in full, open count, last worked, Open /
   Unpin) — **not** the full `TrackCard`, which picks its layout from the
   viewport (`md:`) and would draw four columns inside a quarter-width card.
@@ -108,7 +114,9 @@ Run `pnpm typecheck && pnpm lint && pnpm test` before committing.
   (migration 0028); a row with no track and an `owner_id` is a studio task
   ("back up the drive", "sort the sample folder"). They render in the Tasks
   widget (`src/components/dashboard/widgets/tasks.tsx` + `tasks-panel.tsx`),
-  whose one setting is which list it shows: the studio's, or a track's. It is
+  whose settings are which list it shows: the dashboard's selected track
+  (`source: "selected"`, what the default layout uses), or a chosen one — the
+  studio's, or a fixed track's. It is
   the *same* `TrackTodoList` and the *same* server actions in
   `src/app/actions/track-todos.ts`, which all take `trackId: string | null` —
   never fork the list. The widget's "To do" / "Done" tabs are two views of
@@ -176,13 +184,22 @@ Run `pnpm typecheck && pnpm lint && pnpm test` before committing.
   for that reason the widget keeps a Stop control at every size, and stands
   aside for the pill while the dashboard is being customized (its contents
   are inert then, so it could show the clock but not stop it).
+- **Ending a session is a hand-off.** With a track attached, `/focus/log`
+  shows `SessionHandoffCard`: what changed (`sessions.improved`), the next
+  action, and hours remaining. `completeSession` stores the goal and the note
+  on the session (0040's `goal`, `goal_achieved`, `handoff_next`), then turns
+  the next action into the **top of the task list** via `planNextAction`
+  (`src/lib/next-action.ts`: keep, promote an existing task, or create one) —
+  so "no stored next action" still holds — and appends a `track_estimates`
+  row only if the figure changed. Those two follow-ups cannot fail the save:
+  they come back as `warnings` and are toasted.
 - **The dashboard toolbar is one row.** On a phone every line above the
   first widget decides what makes the first screen, so the row is the layout
   name (which is the switcher) and three buttons that drop their labels below
   `sm:` (`TOOLBAR_BUTTON_CLASS` in `dashboard-shell.tsx`), fitting down to a
   375px phone. There is no greeting and no tagline. The default layout's
-  phone order leads with the shortcuts as a single row, then the shortlist,
-  then the tasks — what the home page has always put first there.
+  phone order leads with the Current Track card, then the shortcuts as a
+  single row, then that track's tasks and the pipeline.
 - Library (`src/app/library/**`) is likewise a single responsive surface — the feature parity rule below is track-level and does not imply an `/m/library` route. `src/app/library/layout.tsx` mounts the preview player so playback survives navigation between Library routes without leaking an audio element onto every other page.
 - Resources (`src/app/resources/**`) is one system at three scopes: `/resources`
   is the landing page, `/resources/[categoryId]` is a category, and
@@ -283,7 +300,8 @@ Run `pnpm typecheck && pnpm lint && pnpm test` before committing.
   and `actions.category` have existed since 0001; `src/lib/task-details.ts`
   owns their meaning (`formatMinutes`, `sumOpenEstimates`, `toStageKey`).
   `category` is free text and the Suno round trip stores `"suno"` in it, so
-  reads *narrow* it to one of the five stage keys rather than casting, and
+  reads *narrow* it to one of the six milestone keys (`toStageKey` goes through
+  `toMilestoneKey`, so the old "idea"/"mastering" still read) rather than casting, and
   `updateTrackTodoDetails` only writes the keys the caller passed — an
   untouched picker must never erase that marker. Studio tasks (`trackId`
   null) may have an estimate but never a stage; the action refuses one.
@@ -430,13 +448,57 @@ Rules that are easy to break:
 - **Goals are measured, not stored.** A goal is a target over the current
   week or month in the widget's settings, counted from `sessions` and
   `actions.completed_at` each time it is drawn — the "no counter" rule the
-  resources shelf follows. There is no goals table.
+  resources shelf follows. There is no goals table. The widget is named
+  Weekly Outcomes and its defaults measure outcomes — session goals reached,
+  sections established, bounces (`src/lib/outcomes.ts`,
+  `fetchOutcomeEvents`) — ahead of attendance; the activity metrics are still
+  there to pick.
 - **No rows is a valid state.** With nothing in `dashboard_layouts` the app
   shows its built-in default ("My Studio", `defaultLayout()`), and the first
   save creates the row. `createDashboardLayout` writes the built-in first when
   it is about to create the only row, or "My Studio" would vanish from the
   switcher. A failed read of the table shows the built-in **read-only** —
   saving over an unknown set of rows could bury the real ones.
+
+## Completion model
+
+How far along a song is, in the three things the app now prints everywhere a
+percentage used to be. All three arrived in migration 0040.
+
+- **There are no completion percentages.** Not on the dashboard, the sidebar,
+  the track header or the library cards. The five `track_stages` bars are no
+  longer drawn or edited anywhere; the rows are kept and read in exactly one
+  place (`milestoneFromStages`) to suggest a milestone for a track that never
+  chose one. `TrackEffort` (`src/components/track-effort.tsx`) is what a card
+  shows instead. Do not reintroduce a ring or a bar for "how finished".
+- **Milestone** — `tracks.milestone`, one of six (`src/lib/milestones.ts`):
+  Ideation, Sound Design, Arrangement, Refinement, Mixing, Finish. A pointer
+  the user moves in either direction, never a ladder: nothing draws the
+  earlier ones as done, and each carries a "done when" line. Read it with
+  `trackMilestone(track)`. Task stages use the same six keys.
+- **Hours remaining** — the user's own estimate (`src/lib/estimates.ts`).
+  Typed, never calculated: nothing subtracts logged time or sums task
+  estimates into it. `track_estimates` is append-only, the current figure is
+  the newest row (`TrackWithDetails.hoursRemaining`), and a row is only
+  written when the figure changes, so the log is a trend. **A track with no
+  rows is "Unestimated" — never zero**, never part of a total without the
+  total saying how many songs it leaves out, and sorted last.
+- **Arrangement** — a track's own sections (`track_sections`,
+  `src/lib/arrangement.ts`): name, optional bars, and one of four statuses
+  (not arranged / needs work / issue / established). `ArrangementStrip` draws
+  them wherever the map appears (the Current Track card, the arrangement
+  page) and `/tracks/[id]/arrangement` edits them. It is only ever this
+  track's structure — a reference track's sections never go in it.
+- **The dashboard has a selected track**: `?track=<id>`, valid only for a
+  pinned track, omitted for the top of the shortlist
+  (`src/lib/dashboard/selection.ts`). `WidgetProps.selectedTrackId` carries
+  it to every widget; `getContextTrack` resolves "the configured track, else
+  the selection". The Current Track card's arrows and the pipeline's rows are
+  `SelectTrackLink`s that change it, and every widget set to follow it moves
+  together.
+- A helper a server component calls must not live in a `"use client"` file.
+  `arrangementHref` is in `src/lib/track-links.ts` for that reason: exported
+  from the strip's client module it type-checked and then threw at render.
 
 ## Pad Layout Designer
 
@@ -524,7 +586,7 @@ Prefer **one component with a `variant` prop** over forking files. Existing exam
 
 - `TrackTodoList.variant: "desktop" | "mobile" | "widget"` — `src/components/mobile/track-todo-list.tsx`
 - `TrackHeaderBar.variant: "desktop" | "mobile"` — `src/components/track/track-header-bar.tsx`
-- `TrackStageStrip.variant: "desktop" | "mobile"` — `src/components/track/track-stage-strip.tsx`
+- `TrackMilestoneStrip.variant: "desktop" | "mobile"` — `src/components/track/track-milestone-strip.tsx`
 - `TrackLogPane.variant: "desktop" | "mobile"` — `src/components/track/track-log-pane.tsx`
 - `PinTrackButton.variant: "desktop" | "mobile"` — `src/components/track/pin-track-button.tsx`
 
@@ -537,8 +599,9 @@ The `src/components/mobile/` directory currently holds components used on **both
 None currently. Both `/tracks/[id]` and `/m/[trackId]` mount the same
 `TrackHeaderBar`, `TrackTodoList`, `NotesEditor` and `TrackLogPane` (including
 bounce upload and the Suno round-trip), and link to the shared metadata editor at
-`/tracks/[id]/edit` and the shared finishing-step notes at
-`/tracks/[id]/finishing/[stepKey]`. The only difference is arrangement — three
+`/tracks/[id]/edit`, the shared finishing-step notes at
+`/tracks/[id]/finishing/[stepKey]` and the shared arrangement editor at
+`/tracks/[id]/arrangement`. The only difference is arrangement — three
 columns vs. three tabs — which is a viewport constraint, not a feature gap. The `.als` file-path copy
 renders in the desktop header only; it is meaningless on a phone (documented
 exception).

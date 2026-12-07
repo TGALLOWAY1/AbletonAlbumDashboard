@@ -9,6 +9,7 @@ import { WorkHeatmapWidget } from "@/components/dashboard/widgets/work-heatmap";
 import { ProgressOverviewWidget } from "@/components/dashboard/widgets/progress-overview";
 import { RecentSessionsWidget } from "@/components/dashboard/widgets/recent-sessions";
 import { WeeklyActivityWidget } from "@/components/dashboard/widgets/weekly-activity";
+import { HandoffsWidget } from "@/components/dashboard/widgets/handoffs";
 import { GoalsWidget } from "@/components/dashboard/widgets/goals";
 import type { WidgetProps, WidgetType } from "@/lib/dashboard/widgets";
 
@@ -34,6 +35,7 @@ export const WIDGET_RENDERERS: {
   "work-heatmap": WorkHeatmapWidget,
   "progress-overview": ProgressOverviewWidget,
   "recent-sessions": RecentSessionsWidget,
+  "handoffs": HandoffsWidget,
   "weekly-activity": WeeklyActivityWidget,
   "goals": GoalsWidget,
 };

@@ -93,10 +93,20 @@ describe("the widget registry", () => {
 });
 
 describe("defaultLayout", () => {
-  it("is drawable and uses every widget once", () => {
+  it("is drawable and uses no widget twice", () => {
     const layout = defaultLayout();
     expectDrawable(layout);
-    expect(layout.items.map((i) => i.type).sort()).toEqual([...WIDGET_TYPES].sort());
+    const types = layout.items.map((i) => i.type);
+    expect(new Set(types).size).toBe(types.length);
+    types.forEach((type) => expect(WIDGET_TYPES).toContain(type));
+  });
+
+  it("opens on the song, with its tasks following the selected track", () => {
+    const layout = defaultLayout();
+    expect(layout.items[0]).toMatchObject({ type: "current-track", x: 0, y: 0 });
+    expect(layout.items.find((i) => i.type === "tasks")?.config).toMatchObject({
+      source: "selected",
+    });
   });
 
   it("survives a round trip through storage unchanged", () => {
@@ -106,10 +116,10 @@ describe("defaultLayout", () => {
     expect(sameLayout(reread, layout)).toBe(true);
   });
 
-  it("leads with the shortcuts, the shortlist and the tasks on a phone", () => {
+  it("leads with the song, the shortcuts and its tasks on a phone", () => {
     expect(defaultLayout().order?.slice(0, 3)).toEqual([
+      "current-track",
       "quick-actions",
-      "pinned-tracks",
       "tasks",
     ]);
   });
@@ -227,7 +237,7 @@ describe("editing a layout", () => {
       w: WIDGET_SIZES.medium.w,
       h: WIDGET_SIZES.medium.h,
     });
-    expect(added?.config).toEqual({ trackId: null });
+    expect(added?.config).toEqual({ trackId: null, source: "chosen" });
     expect(layout.items).toHaveLength(base.items.length + 1);
     expectDrawable(layout);
   });

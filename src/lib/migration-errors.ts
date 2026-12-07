@@ -171,3 +171,9 @@ export const MIGRATION_0039_MISSING_MESSAGE =
   "This needs supabase/migrations/0039_pad_layouts.sql applied to your " +
   "Supabase project — pad layouts have nowhere to save yet. Run it, then " +
   "try again. (Export JSON keeps a copy in the meantime.)";
+
+export const MIGRATION_0040_MISSING_MESSAGE =
+  "This needs supabase/migrations/0040_completion_foundation.sql applied to " +
+  "your Supabase project — milestones, hours-remaining estimates, " +
+  "arrangement sections and session hand-offs have nowhere to save yet. Run " +
+  "it, then try again.";

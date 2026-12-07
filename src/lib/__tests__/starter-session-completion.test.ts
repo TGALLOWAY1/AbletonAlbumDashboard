@@ -57,7 +57,7 @@ describe("Starter sessions use the existing session writer",()=>{
   it("saves the original workflow, selected duration and output in one session row",async()=>{
     const fake=fakeClient(success);mocks.client.mockReturnValue(fake);
     const request=input();
-    expect(await completeStarterSession(request)).toEqual({id:savedId});
+    expect(await completeStarterSession(request)).toEqual({id:savedId,warnings:[]});
     const writes=fake.queries.filter(q=>q.method!=="select");
     expect(writes).toHaveLength(1);expect(writes[0].table).toBe("sessions");expect(writes[0].method).toBe("upsert");
     expect(writes[0].payload).toMatchObject({
@@ -77,7 +77,7 @@ describe("Starter sessions use the existing session writer",()=>{
 
   it("associates an optional owned track and refreshes its existing surfaces",async()=>{
     const fake=fakeClient(success);mocks.client.mockReturnValue(fake);
-    expect(await completeSession({...input(),trackId})).toEqual({id:savedId});
+    expect(await completeSession({...input(),trackId})).toEqual({id:savedId,warnings:[]});
     const trackQuery=fake.queries.find(q=>q.table==="tracks")!;
     expect(trackQuery.filters).toEqual([["id",trackId],["owner_id",OWNER_ID]]);
     expect((fake.queries.find(q=>q.table==="sessions")!.payload as Record<string,unknown>).track_id).toBe(trackId);
@@ -94,8 +94,8 @@ describe("Starter sessions use the existing session writer",()=>{
       return success(query);
     });mocks.client.mockReturnValue(fake);
     const request={...input(),activities:[{key:"sound_design" as const,minutes:15}],todos:[{description:"Save rack",done:true}]};
-    expect(await completeSession(request)).toEqual({id:savedId});
-    expect(await completeSession(request)).toEqual({id:savedId});
+    expect(await completeSession(request)).toEqual({id:savedId,warnings:[]});
+    expect(await completeSession(request)).toEqual({id:savedId,warnings:[]});
     const writes=fake.queries.filter(q=>q.method!=="select");
     expect(writes).toHaveLength(2);
     for(const write of writes) expect(write.options).toEqual({onConflict:"starter_run_id",ignoreDuplicates:true});
@@ -143,7 +143,7 @@ describe("Starter session save validation and ownership",()=>{
   it("does not require every workflow step to be completed",async()=>{
     const fake=fakeClient(success);mocks.client.mockReturnValue(fake);
     const request=input();request.starterRun.completedStepIds=[];
-    expect(await completeStarterSession(request)).toEqual({id:savedId});
+    expect(await completeStarterSession(request)).toEqual({id:savedId,warnings:[]});
   });
 
   it("returns migration instructions when a deployed database lacks starter columns",async()=>{
@@ -166,7 +166,7 @@ describe("ordinary session regression",()=>{
     expect(await completeSession({trackId:null,startedAt,endedAt,notesMd:"Worked on new sounds",
       activities:[{key:"sound_design",minutes:15,note:" Kept three presets "},{key:"mixing",minutes:0,note:""}],
       todos:[{description:"Save the useful presets",done:true},{description:"Make a demo loop",done:false}],
-    })).toEqual({id:savedId});
+    })).toEqual({id:savedId,warnings:[]});
     const writes=fake.queries.filter(q=>q.method!=="select");
     expect(writes.map(q=>[q.table,q.method])).toEqual([["sessions","insert"],["session_activities","insert"],["session_todos","insert"]]);
     const session=writes[0].payload as Record<string,unknown>;

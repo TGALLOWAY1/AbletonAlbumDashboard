@@ -9,12 +9,18 @@ import {
   ListTodo,
   Pin,
   Sparkles,
+  StickyNote,
   Target,
   Zap,
   type LucideIcon,
 } from "lucide-react";
 import type { RangeKey } from "@/lib/analytics";
 import type { GridBounds } from "@/lib/dashboard/grid";
+import {
+  PIPELINE_SORTS,
+  PIPELINE_SORT_LABELS,
+  type PipelineSort,
+} from "@/lib/pipeline";
 
 /**
  * The widget registry — what a widget *is*, with nothing about how it draws.
@@ -139,13 +145,26 @@ export const FOCUS_PRESET_MINUTES = [0, 15, 25, 45, 60, 90] as const;
  * figure on /resources is a `count(...)` rather than a tally. A stored counter
  * cannot be un-done when a session is deleted; a derived one cannot be wrong.
  */
-export const GOAL_METRICS = ["sessions", "minutes", "tasks", "days"] as const;
+export const GOAL_METRICS = [
+  // Outcomes first: what came of the work.
+  "goals_reached",
+  "sections",
+  "bounces",
+  "tasks",
+  // Then activity: that the work happened.
+  "sessions",
+  "minutes",
+  "days",
+] as const;
 export type GoalMetric = (typeof GOAL_METRICS)[number];
 
 export const GOAL_METRIC_LABELS: Record<GoalMetric, string> = {
+  goals_reached: "Session goals reached",
+  sections: "Sections established",
+  bounces: "Bounces exported",
+  tasks: "Tasks done",
   sessions: "Sessions",
   minutes: "Minutes of work",
-  tasks: "Tasks done",
   days: "Days worked",
 };
 
@@ -202,11 +221,11 @@ export const WIDGETS = {
   "current-track": define({
     name: "Current Track",
     description:
-      "The song you are on right now — how far along it is, what is next, and one tap to start working.",
+      "The song you are on — hours remaining, its milestone, the next action, its arrangement and the last hand-off, with one tap to resume.",
     category: "tracks",
     icon: Disc3,
     sizes: ["small", "medium", "wide", "large"],
-    defaultSize: "wide",
+    defaultSize: "large",
     multiple: true,
     config: z.object({ trackId: trackIdSchema }),
     defaultConfig: { trackId: null },
@@ -215,22 +234,35 @@ export const WIDGETS = {
         kind: "track",
         key: "trackId",
         label: "Track",
-        noneLabel: "Top of the pinned shortlist",
+        noneLabel: "Follow the selected track",
       },
     ],
   }),
+  // The type id predates the name: saved layouts hold "pinned-tracks".
   "pinned-tracks": define({
-    name: "Pinned Tracks",
+    name: "Finish Five Pipeline",
     description:
-      "Your shortlist of up to five tracks, in the priority order you drag them into.",
+      "Your five songs in progress — each one's milestone, hours remaining and next action. Select one to point the dashboard at it.",
     category: "tracks",
     icon: Pin,
     sizes: ["medium", "wide", "large"],
     defaultSize: "medium",
     multiple: false,
-    config: noConfig,
-    defaultConfig: {},
-    fields: [],
+    // `.default` rather than a bare enum: layouts saved before the pipeline
+    // could be sorted hold `{}` here and must keep their widget.
+    config: z.object({ sort: z.enum(PIPELINE_SORTS).default("priority") }),
+    defaultConfig: { sort: "priority" as PipelineSort },
+    fields: [
+      {
+        kind: "select",
+        key: "sort",
+        label: "Opens sorted by",
+        options: PIPELINE_SORTS.map((value) => ({
+          value,
+          label: PIPELINE_SORT_LABELS[value],
+        })),
+      },
+    ],
   }),
   "suno-queue": define({
     name: "Suno Round-trips",
@@ -248,15 +280,29 @@ export const WIDGETS = {
   tasks: define({
     name: "Tasks",
     description:
-      "A task list you can add to, tick off and reorder — the studio's chores, or one track's remaining work.",
+      "A task list you can add to, tick off and reorder — the selected track's remaining work, one fixed track's, or the studio's chores.",
     category: "work",
     icon: ListTodo,
     sizes: ["medium", "wide", "large"],
     defaultSize: "medium",
     multiple: true,
-    config: z.object({ trackId: trackIdSchema }),
-    defaultConfig: { trackId: null },
+    // `source` came after `trackId`, so it defaults to "chosen": a Tasks
+    // widget saved before it existed keeps showing the list it was set to.
+    config: z.object({
+      trackId: trackIdSchema,
+      source: z.enum(["chosen", "selected"]).default("chosen"),
+    }),
+    defaultConfig: { trackId: null, source: "chosen" as const },
     fields: [
+      {
+        kind: "select",
+        key: "source",
+        label: "Shows",
+        options: [
+          { value: "selected", label: "The selected track's tasks" },
+          { value: "chosen", label: "The list chosen below" },
+        ],
+      },
       {
         kind: "track",
         key: "trackId",
@@ -334,7 +380,7 @@ export const WIDGETS = {
   "progress-overview": define({
     name: "Progress Overview",
     description:
-      "How finished your active tracks are, with tasks done, time logged and days worked beside it.",
+      "Hours left across your pinned songs, with tasks done, time logged and days worked beside it.",
     category: "progress",
     icon: Activity,
     sizes: ["small", "medium", "wide"],
@@ -370,6 +416,42 @@ export const WIDGETS = {
       },
     ],
   }),
+  handoffs: define({
+    name: "Recent Session Handoffs",
+    description:
+      "What your last sessions left for the next one: what changed, whether the goal was reached, and what to do next.",
+    category: "work",
+    icon: StickyNote,
+    sizes: ["medium", "wide", "large"],
+    defaultSize: "wide",
+    multiple: true,
+    config: z.object({
+      scope: z.enum(["all", "selected"]).default("all"),
+      limit: z.number().int().min(1).max(10).default(3),
+    }),
+    defaultConfig: { scope: "all" as const, limit: 3 },
+    fields: [
+      {
+        kind: "select",
+        key: "scope",
+        label: "Shows",
+        options: [
+          { value: "all", label: "Every track" },
+          { value: "selected", label: "The selected track" },
+        ],
+      },
+      {
+        kind: "select",
+        key: "limit",
+        label: "Hand-offs listed",
+        options: [
+          { value: 3, label: "3" },
+          { value: 5, label: "5" },
+          { value: 10, label: "10" },
+        ],
+      },
+    ],
+  }),
   "weekly-activity": define({
     name: "This Week",
     description: "Time logged on each day of the current week, Monday to Sunday.",
@@ -383,9 +465,9 @@ export const WIDGETS = {
     fields: [],
   }),
   goals: define({
-    name: "Goals",
+    name: "Weekly Outcomes",
     description:
-      "Targets for the week or month — sessions, time, tasks, days worked — counted from what you actually logged.",
+      "What came of the week: session goals reached, sections established, tasks finished — each a target counted from what actually happened.",
     category: "progress",
     icon: Target,
     sizes: ["small", "medium", "wide"],
@@ -394,12 +476,12 @@ export const WIDGETS = {
     config: z.object({ goals: z.array(goalSchema).max(MAX_GOALS) }),
     defaultConfig: {
       goals: [
-        { metric: "sessions", target: 3, period: "week" },
-        { metric: "minutes", target: 180, period: "week" },
+        { metric: "goals_reached", target: 3, period: "week" },
+        { metric: "sections", target: 2, period: "week" },
         { metric: "tasks", target: 5, period: "week" },
       ] as Goal[],
     },
-    fields: [{ kind: "goals", key: "goals", label: "Goals" }],
+    fields: [{ kind: "goals", key: "goals", label: "Targets" }],
   }),
 } as const;
 
@@ -413,6 +495,12 @@ export type WidgetProps<T extends WidgetType> = {
   config: WidgetConfig<T>;
   /** Stable id of this copy on the dashboard — unique where the type is not. */
   instanceId: string;
+  /**
+   * The pinned track the dashboard is pointed at (`?track=`), or null for
+   * the default — the top of the shortlist. Contextual widgets follow it; a
+   * widget set to one specific track ignores it. See `selection.ts`.
+   */
+  selectedTrackId: string | null;
 };
 
 export const WIDGET_TYPES = Object.keys(WIDGETS) as WidgetType[];

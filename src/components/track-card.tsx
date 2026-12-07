@@ -3,7 +3,7 @@ import { format } from "date-fns";
 import { MoreVertical, Play } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { ProgressRing } from "@/components/ui/progress-ring";
+import { TrackEffort } from "@/components/track-effort";
 import { CopyPathButton } from "@/components/copy-path-button";
 import { MobileTrackCard } from "@/components/mobile-track-card";
 import { SunoStatusToggle } from "@/components/suno-status-toggle";
@@ -19,7 +19,6 @@ import {
   type SessionStats,
 } from "@/components/track-card-parts";
 import {
-  progressFromStages,
   trackSunoStatus,
   type TrackWithDetails,
 } from "@/lib/types";
@@ -34,7 +33,6 @@ export function TrackCard({
   // Computed by the (server) caller — render must stay pure, no Date.now().
   stale?: boolean;
 }) {
-  const progress = progressFromStages(track.stages);
   const sunoStatus = trackSunoStatus(track);
   const lastWorked = track.last_worked_at
     ? format(new Date(track.last_worked_at), "MMM d, yyyy")
@@ -99,12 +97,7 @@ export function TrackCard({
           </div>
         </div>
 
-        <div className="flex flex-col items-center gap-1">
-          <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-            Progress
-          </span>
-          <ProgressRing value={progress} size={68} />
-        </div>
+        <TrackEffort track={track} className="min-w-[4.5rem]" />
 
         <div className="flex min-w-0 items-start gap-2">
           <div className="min-w-0 flex-1">

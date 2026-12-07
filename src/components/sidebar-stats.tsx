@@ -7,7 +7,6 @@ type Stats = {
   completedCount: number;
   totalHours: number;
   sessionCount: number;
-  completionRate: number;
 };
 
 /**
@@ -63,15 +62,11 @@ async function queryStats(): Promise<Stats | null> {
     (acc, s) => acc + (s.duration_seconds ?? 0),
     0,
   );
-  const total = totalTracks.count ?? 0;
-  const completionRate = total === 0 ? 0 : (completed.count ?? 0) / total;
-
   return {
     activeCount: active.count ?? 0,
     completedCount: completed.count ?? 0,
     totalHours: totalSeconds / 3600,
     sessionCount: sessionRows.length,
-    completionRate,
   };
 }
 
@@ -95,8 +90,6 @@ export async function SidebarStats() {
     ["Total Hours", `${s.totalHours.toFixed(0)}h`],
     ["Focus Sessions", s.sessionCount.toString()],
   ];
-  const completionPct = Math.round(s.completionRate * 100);
-
   return (
     <section>
       <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
@@ -109,18 +102,6 @@ export async function SidebarStats() {
             <span className="font-medium tabular-nums">{value}</span>
           </li>
         ))}
-        <li className="mt-1">
-          <div className="flex items-center justify-between">
-            <span className="text-muted-foreground">Completion Rate</span>
-            <span className="font-medium tabular-nums">{completionPct}%</span>
-          </div>
-          <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-surface-2">
-            <div
-              className="h-full bg-primary"
-              style={{ width: `${completionPct}%` }}
-            />
-          </div>
-        </li>
       </ul>
     </section>
   );

@@ -9,7 +9,7 @@ import {
   revalidateTrackSurfaces,
 } from "@/lib/revalidate-track";
 import { MAX_ESTIMATE_MINUTES } from "@/lib/task-details";
-import { STAGE_KEYS } from "@/lib/types";
+import { MILESTONE_KEYS } from "@/lib/milestones";
 
 /**
  * Task-list writes for both kinds of list.
@@ -63,7 +63,7 @@ const estimatedMinutesSchema = z
   .min(0)
   .max(MAX_ESTIMATE_MINUTES, "Estimate is longer than a task should be")
   .nullable();
-const stageCategorySchema = z.enum(STAGE_KEYS).nullable();
+const stageCategorySchema = z.enum(MILESTONE_KEYS).nullable();
 
 /**
  * A studio task has no track, so it has no production stage either — the five

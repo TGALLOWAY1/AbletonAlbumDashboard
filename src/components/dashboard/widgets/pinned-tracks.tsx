@@ -10,12 +10,20 @@ import {
   type PinnedTrackSummary,
 } from "@/components/dashboard/widgets/pinned-tracks-list";
 import { WIDGETS } from "@/lib/dashboard/widgets";
+import { resolveSelectedTrack } from "@/lib/dashboard/selection";
+import type { WidgetProps } from "@/lib/dashboard/widgets";
 import { getPinnedTracksCached, listTrackOptionsCached } from "@/lib/data/dashboard";
-import { isTrackStale, progressFromStages, trackSunoStatus } from "@/lib/types";
+import { trackMilestone } from "@/lib/milestones";
+import { isTrackStale, trackSunoStatus } from "@/lib/types";
 
 /**
- * The pinned shortlist (migration 0027) as a card: up to five tracks in the
- * priority order you drag them into.
+ * The Finish Five pipeline: the pinned shortlist (migration 0027) as a card —
+ * up to five songs, each with the kind of work it has left, how many hours
+ * the user thinks that is, and what to do next.
+ *
+ * There is no percentage here. A song's standing is its milestone and its
+ * hours remaining; an unestimated song says so rather than reading as zero.
+ * Selecting a row points the dashboard's contextual widgets at that song.
  *
  * This file is the read. Everything the list does — reorder, unpin, the "+"
  * dialog, expanding a row — needs state, so it lives in `PinnedTracksList`,
@@ -23,9 +31,10 @@ import { isTrackStale, progressFromStages, trackSunoStatus } from "@/lib/types";
  * `TrackWithDetails`: the browser never needs a track's stages, tasks or
  * album to draw a row.
  */
-// No settings, so no props are read; `WIDGET_RENDERERS` still checks this
-// against `WidgetProps<"pinned-tracks">`.
-export async function PinnedTracksWidget() {
+export async function PinnedTracksWidget({
+  config,
+  selectedTrackId,
+}: WidgetProps<"pinned-tracks">) {
   const [pinned, options] = await Promise.all([
     getPinnedTracksCached(),
     // Every non-archived track — the "+" dialog's candidates.
@@ -39,7 +48,9 @@ export async function PinnedTracksWidget() {
     id: track.id,
     name: track.name,
     coverImageUrl: track.cover_image_url,
-    progress: progressFromStages(track.stages),
+    milestone: trackMilestone(track),
+    hoursRemaining: track.hoursRemaining,
+    lastWorkedAt: track.last_worked_at,
     openTaskCount: track.openTaskCount,
     nextTask: track.nextTask?.description ?? null,
     lastWorkedLabel: track.last_worked_at
@@ -84,6 +95,8 @@ export async function PinnedTracksWidget() {
       items={items}
       options={options}
       controls={controls}
+      defaultSort={config.sort}
+      selectedId={resolveSelectedTrack(pinned, selectedTrackId)?.track.id ?? null}
     />
   );
 }

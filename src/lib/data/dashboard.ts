@@ -1,4 +1,5 @@
 import { cache } from "react";
+import { fetchOutcomeEvents } from "@/lib/data/outcomes";
 import { getServerSupabase } from "@/lib/supabase/server";
 import { logSupabaseError } from "@/lib/supabase/log-error";
 import { OWNER_ID } from "@/lib/owner";
@@ -9,7 +10,9 @@ import { getGeneralTasks } from "@/lib/data/general-tasks";
 import { getSessionTypes } from "@/lib/data/session-types";
 import { getSessionStatsByTrack } from "@/lib/data/sessions";
 import { getSunoWorkSummary } from "@/lib/data/suno";
-import { getPinnedTracks, listTrackOptions } from "@/lib/data/tracks";
+import { getPinnedTracks, getTrack, listTrackOptions } from "@/lib/data/tracks";
+import { resolveSelectedTrack } from "@/lib/dashboard/selection";
+import type { TrackWithDetails } from "@/lib/types";
 
 /**
  * How the read of saved layouts went, because the three outcomes need three
@@ -108,3 +111,47 @@ export const getSessionTypesCached = cache(getSessionTypes);
 export const getSessionStatsByTrackCached = cache(getSessionStatsByTrack);
 export const getSunoWorkSummaryCached = cache(getSunoWorkSummary);
 export const fetchAnalyticsDataCached = cache(fetchAnalyticsData);
+/** No argument, so every outcome target on the page shares one read. */
+export const fetchOutcomeEventsCached = cache(() => fetchOutcomeEvents());
+
+const getTrackCached = cache(getTrack);
+
+/**
+ * The track a contextual widget is about, and where it sits in the shortlist.
+ *
+ *   configured   the widget was set to one specific track — it shows that
+ *                track and ignores the dashboard's selection.
+ *   selected     otherwise it follows the selection (`?track=`), which falls
+ *                back to the top of the pinned shortlist.
+ *
+ * `track` is null when there is nothing to show: nothing pinned, or the
+ * configured track was deleted. `pinned` and `index` let a widget draw its
+ * place in the five (the carousel's "2 / 5"); `index` is -1 for a configured
+ * track that is not on the shortlist.
+ */
+export type ContextTrack = {
+  track: TrackWithDetails | null;
+  pinned: TrackWithDetails[];
+  index: number;
+  /** True when the widget's own settings named the track. */
+  configured: boolean;
+};
+
+export async function getContextTrack(
+  configuredTrackId: string | null,
+  selectedTrackId: string | null,
+): Promise<ContextTrack> {
+  const pinned = await getPinnedTracksCached();
+  if (configuredTrackId) {
+    const index = pinned.findIndex((t) => t.id === configuredTrackId);
+    const track = index >= 0 ? pinned[index] : await getTrackCached(configuredTrackId);
+    return { track, pinned, index, configured: true };
+  }
+  const selected = resolveSelectedTrack(pinned, selectedTrackId);
+  return {
+    track: selected?.track ?? null,
+    pinned,
+    index: selected?.index ?? -1,
+    configured: false,
+  };
+}

@@ -94,14 +94,19 @@ export function emptyLayout(): DashboardLayout {
 }
 
 /**
- * The layout a new dashboard opens on — the arrangement in the design
- * reference, on the 12-column grid.
+ * The layout a new dashboard opens on, on the 12-column grid. It reads top
+ * to bottom as the questions you sit down with: which song and what next
+ * (Current Track, the shortcuts, the timer), what is left on it and on the
+ * other four (its tasks, the pipeline, hours remaining), then where the last
+ * sessions left off and what the week produced.
  *
- * `order` is set explicitly rather than left to follow the grid, because the
- * best first screen on a phone is not the desktop read top-to-bottom: there,
- * the shortcuts, the shortlist and the task list come first — what the home
- * page has always led with on a phone — and the featured track and the charts
- * follow.
+ * Not every widget is in it. Recent Sessions and This Week are still in the
+ * gallery; the default leads with what helps finish a song rather than with
+ * every way of counting the work.
+ *
+ * `order` is set explicitly rather than left to follow the grid: on a phone
+ * the song and its next step come first, then the shortcuts and the tasks,
+ * and the charts go last.
  */
 export function defaultLayout(): DashboardLayout {
   const item = (
@@ -111,6 +116,7 @@ export function defaultLayout(): DashboardLayout {
     y: number,
     w: number,
     h: number,
+    config?: Record<string, unknown>,
   ): LayoutItem => ({
     id,
     type,
@@ -118,35 +124,36 @@ export function defaultLayout(): DashboardLayout {
     y,
     w,
     h,
-    config: readWidgetConfig(type, undefined),
+    config: readWidgetConfig(type, config),
   });
 
   return {
     version: LAYOUT_VERSION,
     items: [
-      item("current-track", "current-track", 0, 0, 5, 3),
-      item("quick-actions", "quick-actions", 5, 0, 3, 3),
-      item("work-heatmap", "work-heatmap", 8, 0, 4, 3),
-      item("pinned-tracks", "pinned-tracks", 0, 3, 3, 4),
-      item("tasks", "tasks", 3, 3, 3, 4),
-      item("focus-timer", "focus-timer", 6, 3, 3, 4),
-      item("progress-overview", "progress-overview", 9, 3, 3, 4),
-      item("recent-sessions", "recent-sessions", 0, 7, 5, 3),
-      item("weekly-activity", "weekly-activity", 5, 7, 3, 3),
-      item("goals", "goals", 8, 7, 4, 3),
-      item("suno-queue", "suno-queue", 0, 10, 6, 2),
+      // Top: the song, and the ways into working on it.
+      item("current-track", "current-track", 0, 0, 6, 4),
+      item("quick-actions", "quick-actions", 6, 0, 3, 4),
+      item("focus-timer", "focus-timer", 9, 0, 3, 4),
+      // Middle: what is left on it, and the other four.
+      item("tasks", "tasks", 0, 4, 4, 4, { trackId: null, source: "selected" }),
+      item("pinned-tracks", "pinned-tracks", 4, 4, 4, 4),
+      item("progress-overview", "progress-overview", 8, 4, 4, 4),
+      // Bottom: where the last sessions left off, and what the week produced.
+      item("handoffs", "handoffs", 0, 8, 5, 3),
+      item("goals", "goals", 5, 8, 4, 3),
+      item("work-heatmap", "work-heatmap", 9, 8, 3, 3),
+      item("suno-queue", "suno-queue", 0, 11, 6, 2),
     ],
     order: [
-      "quick-actions",
-      "pinned-tracks",
-      "tasks",
       "current-track",
+      "quick-actions",
+      "tasks",
+      "pinned-tracks",
       "focus-timer",
-      "work-heatmap",
-      "progress-overview",
-      "weekly-activity",
-      "recent-sessions",
+      "handoffs",
       "goals",
+      "progress-overview",
+      "work-heatmap",
       "suno-queue",
     ],
   };

@@ -9,14 +9,29 @@ import {
   type ReactNode,
 } from "react";
 import Link from "next/link";
-import { ChevronDown, GripVertical, Pin, PinOff, Play } from "lucide-react";
+import { ArrowDownUp, Check, ChevronDown, GripVertical, Pin, PinOff, Play } from "lucide-react";
 import { CoverArt } from "@/components/cover-art";
+import { SelectTrackLink } from "@/components/dashboard/select-track-link";
 import { WidgetBody, WidgetEmpty, WidgetHeader } from "@/components/dashboard/widget-parts";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { PinTrackDialog } from "@/components/home/pin-track-dialog";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/toast";
 import { reorderPinnedTracks, setTrackPinned } from "@/app/actions/tracks";
 import type { TrackOption } from "@/lib/data/tracks";
+import { formatHoursRemaining } from "@/lib/estimates";
+import { MILESTONE_LABELS, type MilestoneKey } from "@/lib/milestones";
+import {
+  PIPELINE_SORTS,
+  PIPELINE_SORT_LABELS,
+  sortPipeline,
+  type PipelineSort,
+} from "@/lib/pipeline";
 import { applyOrder, moveItemTo } from "@/lib/task-order";
 import { MAX_PINNED_TRACKS } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -30,7 +45,12 @@ export type PinnedTrackSummary = {
   id: string;
   name: string;
   coverImageUrl: string | null;
-  progress: number;
+  /** The kind of work the song has left. */
+  milestone: MilestoneKey;
+  /** The user's estimate, or null when unestimated — never zero by default. */
+  hoursRemaining: number | null;
+  /** ISO timestamp, for the "recently worked" order. */
+  lastWorkedAt: string | null;
   openTaskCount: number;
   nextTask: string | null;
   /** "Nov 13", or null for a track that has never been worked on. */
@@ -39,12 +59,20 @@ export type PinnedTrackSummary = {
 };
 
 /**
- * The shortlist: up to five pinned tracks, in the priority order you set.
+ * The Finish Five pipeline: up to five pinned songs and what each has left.
  *
  * Rows are compact list rows with dividers, not a card each — the widget is
- * already a card. What a row shows follows the box: narrow, it is the art,
- * the name, the percent and the play button; from 20rem the next task joins
- * the percent; from 28rem the open-task count and an unpin button do too.
+ * already a card. Every row says the song's milestone and its hours
+ * remaining; from 20rem the next action joins the milestone, and from 28rem
+ * an unpin button does too. Nothing here is a percentage.
+ *
+ * Pressing a song's name or artwork *selects* it: the dashboard's contextual
+ * widgets (Current Track, the task list, the stage workspace) turn to that
+ * song. Opening the track's own page is in the row's detail.
+ *
+ * The header's sort menu re-reads the list by remaining effort, recent work
+ * or stage. Those are views — only the priority order can be dragged, and
+ * only dragging writes `pin_order`.
  *
  * The chevron opens a short inline detail — the next task in full, the open
  * count, when it was last worked, and Open / Unpin — rather than the full
@@ -68,9 +96,15 @@ export function PinnedTracksList({
   items,
   options,
   controls,
+  defaultSort = "priority",
+  selectedId = null,
 }: {
   title: string;
   items: PinnedTrackSummary[];
+  /** The order the list opens in — the widget's setting. */
+  defaultSort?: PipelineSort;
+  /** The pinned track the dashboard is pointed at. */
+  selectedId?: string | null;
   /** Every non-archived track — the dialog's candidates. */
   options: TrackOption[];
   /**
@@ -94,6 +128,10 @@ export function PinnedTracksList({
   const [, startTransition] = useTransition();
   const { toast } = useToast();
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [sort, setSort] = useState<PipelineSort>(defaultSort);
+  // `optimistic` is always priority order; `rows` is the view of it.
+  const rows = sortPipeline(optimistic, sort);
+  const draggable = sort === "priority";
 
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const toggleExpanded = (id: string) =>
@@ -160,12 +198,38 @@ export function PinnedTracksList({
         title={title}
         meta={`${optimistic.length} of ${MAX_PINNED_TRACKS}`}
         action={
-          <PinTrackDialog
-            open={pickerOpen}
-            onOpenChange={setPickerOpen}
-            options={options}
-            pinnedIds={optimistic.map((item) => item.id)}
-          />
+          <>
+            {optimistic.length > 1 && (
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  aria-label={`Sort the pipeline. Sorted by: ${PIPELINE_SORT_LABELS[sort]}`}
+                  title={`Sorted by: ${PIPELINE_SORT_LABELS[sort]}`}
+                  className="flex h-8 items-center gap-1 rounded-md px-1.5 text-xs font-medium text-muted-foreground outline-none transition-colors hover:bg-surface-2 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring dash-stack:h-9"
+                >
+                  <ArrowDownUp className="h-4 w-4" aria-hidden />
+                  <span className="hidden @md/widget:inline">
+                    {PIPELINE_SORT_LABELS[sort]}
+                  </span>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-48">
+                  {PIPELINE_SORTS.map((value) => (
+                    <DropdownMenuItem key={value} onSelect={() => setSort(value)}>
+                      <span className="flex-1">{PIPELINE_SORT_LABELS[value]}</span>
+                      {value === sort && (
+                        <Check className="h-4 w-4 text-primary" aria-hidden />
+                      )}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+            <PinTrackDialog
+              open={pickerOpen}
+              onOpenChange={setPickerOpen}
+              options={options}
+              pinnedIds={optimistic.map((item) => item.id)}
+            />
+          </>
         }
       />
       {/* A narrower left gutter than other widgets: the grip is the gutter. */}
@@ -200,13 +264,16 @@ export function PinnedTracksList({
           />
         ) : (
           <ul className="flex flex-col divide-y divide-border/60">
-            {optimistic.map((item, index) => (
+            {rows.map((item, index) => (
               <PinnedRow
                 key={item.id}
                 item={item}
                 controls={controls?.[item.id]}
                 position={index + 1}
-                total={optimistic.length}
+                total={rows.length}
+                draggable={draggable}
+                selected={item.id === selectedId}
+                isFirst={optimistic[0]?.id === item.id}
                 expanded={expanded.has(item.id)}
                 dragging={dragId === item.id}
                 dropEdge={
@@ -248,6 +315,9 @@ function PinnedRow({
   controls,
   position,
   total,
+  draggable,
+  selected,
+  isFirst,
   expanded,
   dragging,
   dropEdge,
@@ -263,6 +333,12 @@ function PinnedRow({
   controls?: ReactNode;
   position: number;
   total: number;
+  /** False while the list is sorted by something other than priority. */
+  draggable: boolean;
+  /** Whether the dashboard is pointed at this song. */
+  selected: boolean;
+  /** Top of the priority order — the default selection, which has no param. */
+  isFirst: boolean;
   expanded: boolean;
   dragging: boolean;
   dropEdge: "top" | "bottom" | null;
@@ -275,19 +351,23 @@ function PinnedRow({
   onUnpin: () => void;
 }) {
   const detailId = useId();
-  const progress = Math.max(0, Math.min(100, item.progress));
+  const milestone = MILESTONE_LABELS[item.milestone];
+  const hours = formatHoursRemaining(item.hoursRemaining);
   const openLabel = `${item.openTaskCount} open ${item.openTaskCount === 1 ? "task" : "tasks"}`;
 
   return (
     <li
       ref={registerRef}
       className={cn(
+        "rounded-md",
+        selected && "bg-primary/10",
         dragging && "opacity-40",
         dropEdge === "top" && "border-t-2 border-t-primary",
         dropEdge === "bottom" && "border-b-2 border-b-primary",
       )}
     >
       <div className="flex items-center gap-1.5 py-1.5 @md/widget:gap-2.5">
+        {draggable ? (
         <button
           type="button"
           onPointerDown={onDragStart}
@@ -311,11 +391,16 @@ function PinnedRow({
         >
           <GripVertical className="h-4 w-4" aria-hidden />
         </button>
+        ) : (
+          // Keeps the artwork in the same column when the grip is away.
+          <span aria-hidden className="w-5 shrink-0 dash-stack:w-6" />
+        )}
 
-        <Link
-          href={`/tracks/${item.id}`}
-          aria-label={`Open ${item.name}`}
-          className="relative h-9 w-9 shrink-0 overflow-hidden rounded-md bg-gradient-to-br from-primary/20 via-surface-2 to-accent/15 @md/widget:h-10 @md/widget:w-10"
+        <SelectTrackLink
+          trackId={item.id}
+          isFirst={isFirst}
+          aria-label={`Select ${item.name}`}
+          className="relative h-9 w-9 shrink-0 overflow-hidden rounded-md bg-gradient-to-br from-primary/20 via-surface-2 to-accent/15 outline-none focus-visible:ring-2 focus-visible:ring-ring @md/widget:h-10 @md/widget:w-10"
         >
           {item.coverImageUrl ? (
             <CoverArt src={item.coverImageUrl} sizes="40px" />
@@ -324,23 +409,21 @@ function PinnedRow({
               {item.name.slice(0, 2).toUpperCase()}
             </span>
           )}
-          {/* Decorative: the figure is printed beside it. */}
-          <span aria-hidden className="absolute inset-x-0 bottom-0 h-1 bg-foreground/15">
-            <span className="block h-full bg-primary" style={{ width: `${progress}%` }} />
-          </span>
-        </Link>
+        </SelectTrackLink>
 
         <div className="min-w-0 flex-1">
-          <Link
-            href={`/tracks/${item.id}`}
+          <SelectTrackLink
+            trackId={item.id}
+            isFirst={isFirst}
+            aria-current={selected ? "true" : undefined}
             // The name truncates in a narrow card; this is the whole of it.
             title={item.name}
-            className="block truncate text-sm font-medium leading-snug hover:underline"
+            className="block truncate rounded-sm text-sm font-medium leading-snug outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
           >
             {item.name}
-          </Link>
+          </SelectTrackLink>
           <p className="truncate text-xs text-muted-foreground">
-            <span className="tabular-nums">{progress}%</span>
+            <span>{milestone}</span>
             <span className="hidden @xs/widget:inline">
               <span aria-hidden> · </span>
               {item.nextTask ? (
@@ -355,11 +438,22 @@ function PinnedRow({
           </p>
         </div>
 
-        {item.openTaskCount > 0 && (
-          <span className="hidden shrink-0 text-xs tabular-nums text-muted-foreground @md/widget:inline">
-            {item.openTaskCount} open
-          </span>
-        )}
+        <span
+          className={cn(
+            "shrink-0 text-right text-xs tabular-nums",
+            item.hoursRemaining == null
+              ? "text-muted-foreground"
+              : "font-semibold text-foreground",
+          )}
+        >
+          {hours}
+          {item.hoursRemaining != null && (
+            <span className="hidden font-normal text-muted-foreground @md/widget:inline">
+              {" "}
+              left
+            </span>
+          )}
+        </span>
 
         <Link
           href={`/focus/${item.id}`}
@@ -415,6 +509,10 @@ function PinnedRow({
             )}
           </p>
           <p className="tabular-nums text-muted-foreground">
+            {milestone}
+            <span aria-hidden> · </span>
+            {item.hoursRemaining == null ? "Unestimated" : `${hours} remaining`}
+            <span aria-hidden> · </span>
             {openLabel}
             <span aria-hidden> · </span>
             {item.lastWorkedLabel ? (

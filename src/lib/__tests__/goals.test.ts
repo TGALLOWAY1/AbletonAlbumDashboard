@@ -138,8 +138,8 @@ describe("goalLabel", () => {
 
   it("labels the widget's own default goals", () => {
     expect(WIDGETS.goals.defaultConfig.goals.map(goalLabel)).toEqual([
-      "3 sessions this week",
-      "3h of work this week",
+      "3 session goals reached this week",
+      "2 sections established this week",
       "5 tasks done this week",
     ]);
   });
