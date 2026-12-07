@@ -22,6 +22,12 @@ export type SessionBrief = {
   definitionOfDone: string;
   startingAction: string;
   resources: { label: string; href: string }[];
+  /**
+   * What the session set out to deal with, as lines of text — the
+   * improvements picked in the refinement workspace. A snapshot for the
+   * runner to keep in view; the tasks themselves live on the track.
+   */
+  items?: string[];
 };
 
 function readBrief(raw: unknown): SessionBrief | null {
@@ -35,7 +41,15 @@ function readBrief(raw: unknown): SessionBrief | null {
           typeof r?.label === "string" && typeof r?.href === "string" && r.href.startsWith("/"),
       )
     : [];
-  return { definitionOfDone: b.definitionOfDone, startingAction: b.startingAction, resources };
+  const items = Array.isArray(b.items)
+    ? b.items.filter((i): i is string => typeof i === "string").slice(0, 20)
+    : [];
+  return {
+    definitionOfDone: b.definitionOfDone,
+    startingAction: b.startingAction,
+    resources,
+    ...(items.length > 0 ? { items } : {}),
+  };
 }
 
 const STORAGE_KEY = "finish-five.focus-session";

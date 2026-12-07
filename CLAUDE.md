@@ -28,7 +28,7 @@ Run `pnpm typecheck && pnpm lint && pnpm test` before committing.
   track log. Desktop shows all three side by side in one non-scrolling viewport
   (each pane scrolls itself); mobile shows one at a time behind tabs whose state
   lives in the URL (`src/lib/track-pane.ts`). Identity, the `.als` path, the six
-  milestones with hours remaining and the arrangement and palette links
+  milestones with hours remaining and the arrangement, palette and listen links
   (`TrackMilestoneStrip`), and Start-focus-session all ride in the shared header
   bar (`src/components/track/track-header-bar.tsx`) because they are status, not
   work.
@@ -200,7 +200,8 @@ Run `pnpm typecheck && pnpm lint && pnpm test` before committing.
   `sm:` (`TOOLBAR_BUTTON_CLASS` in `dashboard-shell.tsx`), fitting down to a
   375px phone. There is no greeting and no tagline. The default layout's
   phone order leads with the Current Track card, then the shortcuts, the
-  session planner, that track's tasks and the pipeline.
+  session planner, that track's tasks, the listening checklist and the
+  pipeline.
 - Library (`src/app/library/**`) is likewise a single responsive surface — the feature parity rule below is track-level and does not imply an `/m/library` route. `src/app/library/layout.tsx` mounts the preview player so playback survives navigation between Library routes without leaking an audio element onto every other page.
 - Resources (`src/app/resources/**`) is one system at three scopes: `/resources`
   is the landing page, `/resources/[categoryId]` is a category, and
@@ -568,6 +569,90 @@ arranging separable. Everything here arrived in migration 0041.
 - All of 0041's reads degrade (`palette: []`, no reference, `section_id`
   read as null) and its writes return `MIGRATION_0041_MISSING_MESSAGE`.
 
+## Listen, identify & refine
+
+Listening to an unfinished song as a workflow: play the bounce, mark what
+stands out, decide afterwards what is worth doing. Everything here arrived in
+migration 0042.
+
+- **Listen & Identify is its own page, `/tracks/[id]/listen`** — one
+  responsive route for both surfaces, like the arrangement and palette pages.
+  The dashboard carries only a summary and a link (the `listening` widget);
+  the player, the capture buttons and the review list are never drawn there.
+  `?version=<id>` picks a bounce other than the newest and `?t=<seconds>`
+  opens at a moment (`listenHref` in `track-links.ts`), which is how a task's
+  timestamp links back to the audio. A `reference` version is never offered:
+  it is not this song.
+- **A capture is one press and never interrupts playback.** It does not
+  pause, open anything or wait for the server: the pin appears optimistically
+  and `captureObservation` follows. A note is optional — typed before the
+  press it rides along, stamped at the playhead *when typing began*; Enter
+  saves it alone as a plain note. Digits 1-8 capture, space plays, arrows
+  nudge — never while typing or while a dialog or menu has the keyboard. Do
+  not add a confirm step, a modal or a required field to a capture.
+- The player is `useWaveform`, the hook the track log's bounces use, so a
+  file plays here exactly when it plays there. The hook exposes `mediaRef`,
+  `getTime` and `seek` but deliberately **not** the playhead as state — a
+  list of bounces mounts one per row, and a `timeupdate` re-rendering each
+  would be paid by rows that never show the time. The listen page subscribes
+  to the element itself.
+- **An observation is not a task** (`track_observations`,
+  `src/lib/observations.ts`). It is a moment, a tag and an optional note.
+  `status` is what the user decided — `open`, `kept`, `deferred`,
+  `dismissed`, `done` — and becoming a task is *not* a status: it is
+  `action_id`. Several observations can share one task (that is grouping),
+  each keeps its own timestamp, and deleting the task hands them back as
+  open (`on delete set null`). "Pending" everywhere means `isPending`: open
+  and not in a task. Nothing converts an observation by itself —
+  `convertObservations` runs only from the dialog, where the description is a
+  suggestion to edit and priority starts on "not decided".
+- **Snapshots beside links.** An observation stores `version_id` *and*
+  `version_label`, `section_id` *and* `section_name`: a bounce gets replaced
+  and an arrangement rearranged, and "1:24 in the March bounce, during Drop
+  A" has to stay readable after either is gone. Show the stored name when
+  the id is null.
+- **Sections are laid along the bounce only when that can be done honestly**
+  (`sectionTimeline`): every section needs a bar count. With the track's BPM
+  it is exact (four beats to the bar); without, the bounce's length is shared
+  out by bars and the page says it is an estimate. Otherwise there is no
+  timeline and the user picks the section. Never guess one.
+- The eleven categories and their tags are a list in code
+  (`OBSERVATION_CATEGORY_INFO`); `category` is free text in the database and
+  an unknown one reads as `note`. The capture *row* is the user's
+  (`quick_capture_tags`, at most `MAX_QUICK_TAGS`, none stored means the
+  built-in six) — a custom button is a new label under an existing category,
+  never a new category, so the refinement workspace can always group it.
+  Chip colours are solid tints (`border-sky-200 bg-sky-50`), not alpha ones:
+  `/30` borders drew hue-shifted corners.
+- **The refinement workspace, `/tracks/[id]/refine`,** lists *improvements*
+  (`src/lib/improvements.ts`): open tasks that came from observations, plus
+  observations still pending — and nothing else; a task with no observation
+  belongs to the Tasks pane. Grouping (type, section, priority, effort) puts
+  every item under exactly one heading so counts add up. Ticking rows and
+  pressing Start opens a refinement session whose goal and brief are that
+  selection (`SessionBrief.items`). Observations can be kept, deferred or
+  dismissed here; they leave the list and sit under "Set aside", reopenable.
+- **Task priority** is `actions.priority`: `required`, `optional`, or null
+  for "nobody said" — which is not the same as required. A deferred idea is
+  not a third value; it stays a deferred observation and never becomes a
+  task.
+- **Listening is recorded, not inferred** (`track_listens`,
+  `src/lib/listening.ts`). The player writes a listen after
+  `LISTEN_AFTER_SECONDS` of continuous playback (a seek is not listening),
+  a capture counts as one, and "Mark as heard" covers the car and the phone;
+  two within `LISTEN_DEDUPE_MINUTES` are one pass. "Heard today", "new
+  bounce" and "overdue" are read off the newest listen, the newest playable
+  version and the clock — never stored — and a day is the *reader's*
+  calendar day, so they are computed in the browser (`useIsClient`).
+  Listening passes are also an outcome the Weekly Outcomes widget can count
+  (`listens`).
+- The planner reads `pendingObservations`: a listen plan links to the listen
+  page, and a refinement plan with no refinement tasks but undecided
+  observations plans *deciding about them*. The Listen quick action goes
+  straight to the selected track's listen page.
+- All of 0042's reads degrade (no observations, never listened, the built-in
+  capture row) and its writes return `MIGRATION_0042_MISSING_MESSAGE`.
+
 ## Pad Layout Designer
 
 `/pad-layouts` plans a Push 64 Pads performance layout and shows where each
@@ -669,8 +754,9 @@ None currently. Both `/tracks/[id]` and `/m/[trackId]` mount the same
 bounce upload and the Suno round-trip), and link to the shared metadata editor at
 `/tracks/[id]/edit`, the shared finishing-step notes at
 `/tracks/[id]/finishing/[stepKey]`, the shared arrangement workspace at
-`/tracks/[id]/arrangement` and the shared sound palette at
-`/tracks/[id]/palette`. The only difference is arrangement — three
+`/tracks/[id]/arrangement`, the shared sound palette at
+`/tracks/[id]/palette`, and the shared Listen & Identify page and refinement
+workspace at `/tracks/[id]/listen` and `/tracks/[id]/refine`. The only difference is arrangement — three
 columns vs. three tabs — which is a viewport constraint, not a feature gap. The `.als` file-path copy
 renders in the desktop header only; it is meaningless on a phone (documented
 exception).

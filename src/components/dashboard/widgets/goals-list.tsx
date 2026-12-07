@@ -6,6 +6,7 @@ import {
   CalendarDays,
   CheckCircle2,
   Clock,
+  Ear,
   Flag,
   Headphones,
   LayoutList,
@@ -28,6 +29,7 @@ const METRIC_ICONS: Record<GoalMetric, LucideIcon> = {
   goals_reached: Flag,
   sections: LayoutList,
   bounces: AudioLines,
+  listens: Ear,
 };
 
 export function GoalsList({

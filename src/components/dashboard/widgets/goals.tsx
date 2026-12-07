@@ -44,7 +44,7 @@ export async function GoalsWidget({ config }: WidgetProps<"goals">) {
   // The outcome series is only read when a target asks for it, so a widget of
   // plain activity goals costs what it always did.
   const wantsOutcomes = config.goals.some((g) =>
-    ["goals_reached", "sections", "bounces"].includes(g.metric),
+    ["goals_reached", "sections", "bounces", "listens"].includes(g.metric),
   );
   const [{ sessions, taskCompletions }, outcomes] = await Promise.all([
     fetchAnalyticsDataCached(),

@@ -57,6 +57,7 @@ function track(over: Partial<PlannerTrack> = {}): PlannerTrack {
     id: TRACK,
     name: "Glass Harbor",
     milestone: "arrangement",
+    pendingObservations: 0,
     tasks: [],
     sections: [],
     palette: [],

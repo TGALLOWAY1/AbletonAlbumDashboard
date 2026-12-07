@@ -317,7 +317,13 @@ export function FocusRunner({
                 output: SESSION_KIND_INFO[ctx.kind].output,
                 definitionOfDone: ctx.brief?.definitionOfDone ?? SESSION_KIND_INFO[ctx.kind].doneWhen,
                 startingAction: ctx.brief?.startingAction ?? "Open the project and begin.",
-                tasks: [],
+                tasks: (ctx.brief?.items ?? []).map((description, index) => ({
+                  id: `item-${index}`,
+                  description,
+                  stage: null,
+                  estimatedMinutes: null,
+                  sectionId: null,
+                })),
                 resources: ctx.brief?.resources ?? [],
                 rule: SESSION_KIND_INFO[ctx.kind].rule ?? null,
               }}

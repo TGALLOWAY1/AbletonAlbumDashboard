@@ -13,7 +13,9 @@ import {
   arrangementHref,
   paletteHref,
   referenceHref,
-  trackReviewHref,
+  listenHref,
+  refineHref,
+  trackBouncesHref,
 } from "@/lib/track-links";
 
 /**
@@ -68,6 +70,11 @@ export type PlannerTrack = {
   hasReference: boolean;
   /** Whether there is anything to listen to. Null when not known. */
   hasBounce: boolean | null;
+  /**
+   * Observations from listening that nobody has decided about yet
+   * (migration 0042) — heard, but neither a task nor set aside.
+   */
+  pendingObservations: number;
 };
 
 /**
@@ -79,6 +86,7 @@ export function toPlannerTrack(
   track: TrackWithDetails,
   tasks: ActionRow[],
   hasBounce: boolean | null,
+  pendingObservations = 0,
 ): PlannerTrack {
   return {
     id: track.id,
@@ -98,6 +106,7 @@ export function toPlannerTrack(
       .map((s) => FINISHING_STEP_LABELS[s.key]),
     hasReference: Boolean(track.reference_name?.trim()),
     hasBounce,
+    pendingObservations,
   };
 }
 
@@ -353,7 +362,7 @@ function planArrangement(track: PlannerTrack, minutes: number): SessionPlan {
 }
 
 function planListen(track: PlannerTrack, minutes: number): SessionPlan {
-  const review: PlanLink = { label: "Bounces & review", href: trackReviewHref(track.id) };
+  const review: PlanLink = { label: "Listen & Identify", href: listenHref(track.id) };
   if (track.hasBounce === false) {
     return {
       ...base("listen", minutes, track.id),
@@ -362,15 +371,19 @@ function planListen(track: PlannerTrack, minutes: number): SessionPlan {
       definitionOfDone: "A rough bounce of the whole song is uploaded to the track.",
       startingAction: "Export the song as it stands, rough edges and all, and upload it.",
       tasks: [],
-      resources: [review],
+      resources: [{ label: "Upload a bounce", href: trackBouncesHref(track.id) }, review],
       grounded: false,
     };
   }
   return {
     ...base("listen", minutes, track.id),
-    objective: `Listen through ${track.name} and note what stands out`,
-    reason: "Hearing the song start to finish is how you find out what it needs next.",
-    startingAction: "Play the latest bounce from the top, hands off the project.",
+    objective: `Listen through ${track.name} and mark what stands out`,
+    reason:
+      track.pendingObservations > 0
+        ? `Hearing the song start to finish is how you find out what it needs next. ${plural(track.pendingObservations, "observation")} from earlier listens ${track.pendingObservations === 1 ? "is" : "are"} still undecided.`
+        : "Hearing the song start to finish is how you find out what it needs next.",
+    startingAction:
+      "Open Listen & Identify, play the latest bounce from the top, and press a tag the moment something stands out — hands off the project.",
     tasks: [],
     resources: [review],
     grounded: true,
@@ -383,7 +396,11 @@ function planFromTasks(
   minutes: number,
 ): SessionPlan {
   const label = SESSION_KIND_INFO[kind].label.toLowerCase();
-  const review: PlanLink = { label: "Bounces & review", href: trackReviewHref(track.id) };
+  const review: PlanLink = { label: "Listen & Identify", href: listenHref(track.id) };
+  const workspace: PlanLink = { label: "Refinement workspace", href: refineHref(track.id) };
+  // The refinement workspace is where refinement tasks carry their
+  // timestamps; a mix pass only needs the way back to the audio.
+  const links = kind === "refinement" ? [workspace, review] : [review];
   const own = stageTasks(track, kind);
 
   if (own.length > 0) {
@@ -399,7 +416,24 @@ function planFromTasks(
           : `All ${tasks.length} are ticked off.`,
       startingAction: `Open the project and go straight to: ${tasks[0].description}.`,
       tasks,
-      resources: [review],
+      resources: links,
+      grounded: true,
+    };
+  }
+
+  // Nothing is filed as refinement yet, but listening left things undecided:
+  // deciding about them *is* the session, and it is where the tasks come from.
+  if (kind === "refinement" && track.pendingObservations > 0) {
+    const n = track.pendingObservations;
+    return {
+      ...base(kind, minutes, track.id),
+      objective: `Decide what to do with ${plural(n, "observation")} from listening`,
+      reason: `No refinement tasks yet, but ${plural(n, "thing")} you heard ${n === 1 ? "is" : "are"} waiting on a decision.`,
+      definitionOfDone: "Every observation is a task, kept, deferred or dismissed.",
+      startingAction:
+        "Open the refinement workspace, group what belongs together into tasks, and set the rest aside.",
+      tasks: [],
+      resources: links,
       grounded: true,
     };
   }
@@ -412,7 +446,7 @@ function planFromTasks(
       reason: `No task is marked ${label}; this is the top of the song's task list.`,
       startingAction: `Open the project and go straight to: ${next.description}.`,
       tasks: [next],
-      resources: [review],
+      resources: links,
       grounded: true,
     };
   }
@@ -421,9 +455,12 @@ function planFromTasks(
     ...base(kind, minutes, track.id),
     objective: `Find the one thing in ${track.name} that most needs ${kind === "mixing" ? "a mix fix" : "refining"}`,
     reason: "This song has no open tasks, so there is nothing specific to recommend.",
-    startingAction: "Play the song from the top and write down the first thing that bothers you as a task.",
+    startingAction:
+      kind === "refinement"
+        ? "Open Listen & Identify, play the song from the top and capture the first things that bother you."
+        : "Play the song from the top and write down the first thing that bothers you as a task.",
     tasks: [],
-    resources: [review],
+    resources: links,
     grounded: false,
   };
 }

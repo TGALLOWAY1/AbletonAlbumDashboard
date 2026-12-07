@@ -23,7 +23,8 @@ import {
   arrangementHref,
   paletteHref,
   referenceHref,
-  trackReviewHref,
+  listenHref,
+  refineHref,
 } from "@/lib/track-links";
 import type { TrackWithDetails } from "@/lib/types";
 import { FINISHING_STEP_LABELS } from "@/lib/types";
@@ -106,8 +107,12 @@ async function renderStage(
           tasks={planner.tasks.filter((t) => t.stage === "refinement")}
           allTasks={planner.tasks}
           heading="Refinement tasks"
-          empty="No refinement tasks yet. Listen through the song and write down what stands out."
-          links={[{ label: "Bounces & review", href: trackReviewHref(track.id) }]}
+          empty="No refinement tasks yet. Listen through the song and mark what stands out."
+          pendingObservations={planner.pendingObservations}
+          links={[
+            { label: "Refinement workspace", href: refineHref(track.id) },
+            { label: "Listen & Identify", href: listenHref(track.id) },
+          ]}
         />
       );
     case "mixing": {
@@ -126,7 +131,7 @@ async function renderStage(
                 : "Mix notes",
               href: stepNotesHref(track.id, "mixing_tips"),
             },
-            { label: "Bounces & review", href: trackReviewHref(track.id) },
+            { label: "Listen & Identify", href: listenHref(track.id) },
           ]}
         />
       );
@@ -343,6 +348,7 @@ function TaskStage({
   heading,
   empty,
   links,
+  pendingObservations = 0,
 }: {
   track: TrackWithDetails;
   tasks: PlannerTask[];
@@ -350,11 +356,19 @@ function TaskStage({
   heading: string;
   empty: string;
   links: { label: string; href: string }[];
+  /** Listening observations nobody has decided about yet. */
+  pendingObservations?: number;
 }) {
   const others = allTasks.length - tasks.length;
   return (
     <>
-      {tasks.length === 0 ? (
+      {pendingObservations > 0 && (
+        <Figure
+          value={pendingObservations}
+          label={`${pendingObservations === 1 ? "observation" : "observations"} from listening to decide`}
+        />
+      )}
+      {tasks.length === 0 && pendingObservations > 0 ? null : tasks.length === 0 ? (
         <p className="text-sm text-muted-foreground">{empty}</p>
       ) : (
         <div>

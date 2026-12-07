@@ -122,6 +122,8 @@ export function goalLabel(goal: Goal): string {
       return `${plural(goal.target, "section", "sections")} established ${when}`;
     case "bounces":
       return `${plural(goal.target, "bounce", "bounces")} exported ${when}`;
+    case "listens":
+      return `${plural(goal.target, "listening pass", "listening passes")} ${when}`;
   }
 }
 
@@ -157,6 +159,8 @@ export function measureGoalMetric(
       return countOutcomes(outcomes, "section", start, now);
     case "bounces":
       return countOutcomes(outcomes, "bounce", start, now);
+    case "listens":
+      return countOutcomes(outcomes, "listen", start, now);
   }
   const inWindow = getSessionsBetween(sessions, start, now);
   switch (metric) {

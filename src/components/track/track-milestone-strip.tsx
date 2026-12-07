@@ -2,9 +2,9 @@
 
 import { useOptimistic, useTransition } from "react";
 import Link from "next/link";
-import { LayoutList, Palette } from "lucide-react";
+import { Headphones, LayoutList, Palette } from "lucide-react";
 import { setTrackMilestone } from "@/app/actions/completion";
-import { arrangementHref, paletteHref } from "@/lib/track-links";
+import { arrangementHref, listenHref, paletteHref } from "@/lib/track-links";
 import { paletteReadiness, type PaletteItem } from "@/lib/palette";
 import { HoursRemainingButton } from "@/components/completion/hours-remaining-button";
 import { useToast } from "@/components/toast";
@@ -21,8 +21,8 @@ import { cn } from "@/lib/utils";
 
 /**
  * Where a track stands, as one band in the header: the six milestones with
- * the current one marked, the hours the user thinks are left, and the way
- * into its arrangement.
+ * the current one marked, the hours the user thinks are left, and the ways
+ * into its arrangement, its sound palette and its Listen & Identify page.
  *
  * It replaces the five percentage bars. Those asked "how far through each
  * stage are you", which nobody can answer honestly; this asks only "what kind
@@ -124,13 +124,15 @@ export function TrackMilestoneStrip({
         </p>
       </div>
 
-      {/* Three controls only just fit a phone's row, so there they go
-          without their icons, and wrap rather than squeeze when the figures
-          are long. Each keeps its own text on one line. */}
+      {/* Four controls do not fit a phone's row, so there they are a two by
+          two grid without their icons — two even rows rather than three and
+          a stray. Each keeps its own text on one line. */}
       <div
         className={cn(
-          "flex shrink-0 items-center gap-2 [&>*]:whitespace-nowrap",
-          mobile && "flex-wrap",
+          "gap-2 [&>*]:whitespace-nowrap",
+          mobile
+            ? "grid grid-cols-2 [&>*]:min-w-0 [&>*]:justify-center"
+            : "flex shrink-0 items-center",
         )}
       >
         <HoursRemainingButton
@@ -187,6 +189,18 @@ export function TrackMilestoneStrip({
                 : `· ${readiness.requiredReady}/${readiness.required}`}
           </span>
           {readiness.required > 0 && <span className="sr-only">required sounds ready</span>}
+        </Link>
+
+        <Link
+          href={listenHref(trackId)}
+          aria-label={`Listen & Identify for ${trackName}`}
+          className={cn(
+            "inline-flex items-center gap-1.5 rounded-md border border-border bg-surface px-2.5 text-xs font-medium hover:bg-surface-2",
+            mobile ? "h-10" : "h-9",
+          )}
+        >
+          {!mobile && <Headphones className="h-3.5 w-3.5" aria-hidden />}
+          Listen
         </Link>
       </div>
     </div>

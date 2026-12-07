@@ -1,13 +1,16 @@
 import { cache } from "react";
 import { getServerSupabase } from "@/lib/supabase/server";
+import { getObservationsCached } from "@/lib/data/listening";
 import { getOpenActionsForTrack } from "@/lib/data/tracks";
+import { pendingObservations } from "@/lib/observations";
 import { toPlannerTrack, type PlannerTrack } from "@/lib/session-planner";
 import type { ActionRow, TrackWithDetails } from "@/lib/types";
 
 /**
  * What the session planner and the stage workspace need beyond a track's
- * details: its whole open task list (details carry only the first row) and
- * whether it has a bounce to listen to.
+ * details: its whole open task list (details carry only the first row),
+ * whether it has a bounce to listen to, and how many listening observations
+ * are still undecided.
  *
  * Wrapped in `cache()` so the dashboard's planner and workspace widgets,
  * which both follow the selected track, share one pair of reads per request.
@@ -27,9 +30,10 @@ const hasBounceCached = cache(async (trackId: string): Promise<boolean> => {
 });
 
 export async function getPlannerTrack(track: TrackWithDetails): Promise<PlannerTrack> {
-  const [tasks, hasBounce] = await Promise.all([
+  const [tasks, hasBounce, observations] = await Promise.all([
     getOpenTasksCached(track.id),
     hasBounceCached(track.id),
+    getObservationsCached(track.id),
   ]);
-  return toPlannerTrack(track, tasks, hasBounce);
+  return toPlannerTrack(track, tasks, hasBounce, pendingObservations(observations).length);
 }

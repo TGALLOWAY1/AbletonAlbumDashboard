@@ -1,6 +1,6 @@
 import type { QuickActionKey } from "@/lib/dashboard/widgets";
 import { focusHref, type SessionKind } from "@/lib/session-kinds";
-import { paletteHref, referenceHref } from "@/lib/track-links";
+import { listenHref, paletteHref, referenceHref } from "@/lib/track-links";
 
 /**
  * What pressing a quick action does, for the track the dashboard is pointed
@@ -31,6 +31,10 @@ export function quickActionTarget(
   key: QuickActionKey,
   trackId: string | null,
 ): QuickActionTarget {
+  // Listening is a page, not a timer: with a song selected the shortcut goes
+  // straight to its bounce. Without one it falls through to the runner,
+  // which asks for the song.
+  if (key === "listen" && trackId) return { type: "link", href: listenHref(trackId) };
   const kind = SESSION_ACTIONS[key];
   if (kind) return { type: "link", href: focusHref(trackId, { kind }) };
   switch (key) {

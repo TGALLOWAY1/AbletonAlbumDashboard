@@ -10,6 +10,7 @@ import { ProgressOverviewWidget } from "@/components/dashboard/widgets/progress-
 import { RecentSessionsWidget } from "@/components/dashboard/widgets/recent-sessions";
 import { WeeklyActivityWidget } from "@/components/dashboard/widgets/weekly-activity";
 import { HandoffsWidget } from "@/components/dashboard/widgets/handoffs";
+import { ListeningWidget } from "@/components/dashboard/widgets/listening";
 import { GoalsWidget } from "@/components/dashboard/widgets/goals";
 import { SessionPlannerWidget } from "@/components/dashboard/widgets/session-planner";
 import { StageWorkspaceWidget } from "@/components/dashboard/widgets/stage-workspace";
@@ -36,6 +37,7 @@ export const WIDGET_RENDERERS: {
   "focus-timer": FocusTimerWidget,
   "session-planner": SessionPlannerWidget,
   "stage-workspace": StageWorkspaceWidget,
+  "listening": ListeningWidget,
   "work-heatmap": WorkHeatmapWidget,
   "progress-overview": ProgressOverviewWidget,
   "recent-sessions": RecentSessionsWidget,

@@ -98,8 +98,9 @@ export function emptyLayout(): DashboardLayout {
  * to bottom as the questions you sit down with: which song and what next
  * (Current Track, the production shortcuts, the session planner), what it
  * needs at its milestone and what is left on it and on the other four (the
- * stage workspace, its tasks, the pipeline), then where the last sessions
- * left off and what the week produced.
+ * stage workspace, its tasks, the pipeline), then which of the five have been
+ * listened to today, where the last sessions left off and what the week
+ * produced.
  *
  * Not every widget is in it. Recent Sessions, This Week and the standalone
  * Focus Timer are still in the gallery — the planner card turns into the
@@ -141,18 +142,22 @@ export function defaultLayout(): DashboardLayout {
       item("stage-workspace", "stage-workspace", 0, 4, 4, 4),
       item("tasks", "tasks", 4, 4, 4, 4, { trackId: null, source: "selected" }),
       item("pinned-tracks", "pinned-tracks", 8, 4, 4, 4),
-      // Bottom: where the last sessions left off, and what the week produced.
-      item("handoffs", "handoffs", 0, 8, 4, 3),
-      item("goals", "goals", 4, 8, 4, 3),
-      item("progress-overview", "progress-overview", 8, 8, 4, 3),
+      // Then: which songs have been heard today, where the last sessions
+      // left off, and what the week produced.
+      item("listening", "listening", 0, 8, 4, 3),
+      item("handoffs", "handoffs", 4, 8, 4, 3),
+      item("goals", "goals", 8, 8, 4, 3),
+      // Bottom: the counting.
       item("work-heatmap", "work-heatmap", 0, 11, 6, 3),
-      item("suno-queue", "suno-queue", 6, 11, 6, 2),
+      item("progress-overview", "progress-overview", 6, 11, 6, 3),
+      item("suno-queue", "suno-queue", 0, 14, 6, 2),
     ],
     order: [
       "current-track",
       "quick-actions",
       "session-planner",
       "tasks",
+      "listening",
       "stage-workspace",
       "pinned-tracks",
       "handoffs",

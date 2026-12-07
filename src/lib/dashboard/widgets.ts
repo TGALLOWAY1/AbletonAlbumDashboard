@@ -6,6 +6,7 @@ import {
   Clock,
   Compass,
   Disc3,
+  Headphones,
   History,
   Layers,
   ListTodo,
@@ -191,6 +192,7 @@ export const GOAL_METRICS = [
   "goals_reached",
   "sections",
   "bounces",
+  "listens",
   "tasks",
   // Then activity: that the work happened.
   "sessions",
@@ -203,6 +205,7 @@ export const GOAL_METRIC_LABELS: Record<GoalMetric, string> = {
   goals_reached: "Session goals reached",
   sections: "Sections established",
   bounces: "Bounces exported",
+  listens: "Listening passes",
   tasks: "Tasks done",
   sessions: "Sessions",
   minutes: "Minutes of work",
@@ -445,6 +448,19 @@ export const WIDGETS = {
         noneLabel: "Follow the selected track",
       },
     ],
+  }),
+  listening: define({
+    name: "Listen & Identify",
+    description:
+      "Which pinned songs you have heard today, which have a new bounce or are overdue, and how many observations are waiting — with the way into each song's review page.",
+    category: "tracks",
+    icon: Headphones,
+    sizes: ["medium", "wide", "large"],
+    defaultSize: "medium",
+    multiple: false,
+    config: noConfig,
+    defaultConfig: {},
+    fields: [],
   }),
   "work-heatmap": define({
     name: "Work Heatmap",

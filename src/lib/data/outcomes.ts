@@ -16,6 +16,16 @@ function warnOnce() {
   );
 }
 
+let warnedListens = false;
+function warnListensOnce() {
+  if (warnedListens) return;
+  warnedListens = true;
+  console.warn(
+    "[outcomes] track_listens is missing — apply supabase/migrations/" +
+      "0042_listen_identify.sql to count listening passes.",
+  );
+}
+
 /**
  * Every outcome in the last `days` days: goals reached, sections established,
  * bounces exported. One read for every outcome goal on the dashboard.
@@ -29,7 +39,7 @@ export async function fetchOutcomeEvents(days = 31): Promise<OutcomeEvent[]> {
   const supabase = getServerSupabase();
   const since = new Date(Date.now() - days * 86_400_000).toISOString();
 
-  const [goals, sections, bounces] = await Promise.all([
+  const [goals, sections, bounces, listens] = await Promise.all([
     supabase
       .from("sessions")
       .select("started_at, track_id, track:tracks!sessions_track_id_fkey(owner_id)")
@@ -46,6 +56,10 @@ export async function fetchOutcomeEvents(days = 31): Promise<OutcomeEvent[]> {
       .select("created_at, track_id, track:tracks!inner(owner_id)")
       .eq("kind", "bounce")
       .gte("created_at", since),
+    supabase
+      .from("track_listens")
+      .select("listened_at, track_id, track:tracks!inner(owner_id)")
+      .gte("listened_at", since),
   ]);
 
   const events: OutcomeEvent[] = [];
@@ -80,6 +94,17 @@ export async function fetchOutcomeEvents(days = 31): Promise<OutcomeEvent[]> {
     Owned & { created_at: string; track_id: string }
   >) {
     if (mine(row)) events.push({ kind: "bounce", at: row.created_at, trackId: row.track_id });
+  }
+
+  // Listens arrived in 0042; without it there are none to count.
+  if (isMissingTable(listens.error)) warnListensOnce();
+  else if (listens.error) throw listens.error;
+  else {
+    for (const row of (listens.data ?? []) as unknown as Array<
+      Owned & { listened_at: string; track_id: string }
+    >) {
+      if (mine(row)) events.push({ kind: "listen", at: row.listened_at, trackId: row.track_id });
+    }
   }
 
   return events;

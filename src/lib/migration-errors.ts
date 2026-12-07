@@ -182,3 +182,8 @@ export const MIGRATION_0041_MISSING_MESSAGE =
   "This needs supabase/migrations/0041_production_workflows.sql applied to " +
   "your Supabase project — the sound palette, reference structures and " +
   "section tasks have nowhere to save yet. Run it, then try again.";
+
+export const MIGRATION_0042_MISSING_MESSAGE =
+  "This needs supabase/migrations/0042_listen_identify.sql applied to your " +
+  "Supabase project — listening observations, listens and task priority " +
+  "have nowhere to save yet. Run it, then try again.";

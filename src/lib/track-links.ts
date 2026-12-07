@@ -7,8 +7,35 @@
  * parity without a second mobile route.
  */
 
-/** Where a track is listened to and reviewed. */
+/**
+ * Listen & Identify: where a track's latest bounce is played and what is
+ * heard gets captured. `versionId` picks a bounce other than the newest and
+ * `t` opens at a moment — which is how a task's timestamp links back to the
+ * audio it was heard in.
+ */
+export function listenHref(
+  trackId: string,
+  at: { versionId?: string | null; t?: number | null } = {},
+): string {
+  const params = new URLSearchParams();
+  if (at.versionId) params.set("version", at.versionId);
+  if (at.t != null && Number.isFinite(at.t) && at.t >= 0) params.set("t", String(Math.floor(at.t)));
+  const query = params.toString();
+  return `/tracks/${trackId}/listen${query ? `?${query}` : ""}`;
+}
+
+/** The refinement workspace: what listening left to act on. */
+export function refineHref(trackId: string): string {
+  return `/tracks/${trackId}/refine`;
+}
+
+/** Where a track is listened to and reviewed — the Listen & Identify page. */
 export function trackReviewHref(trackId: string): string {
+  return listenHref(trackId);
+}
+
+/** The track log, where bounces are uploaded. */
+export function trackBouncesHref(trackId: string): string {
   return `/tracks/${trackId}#history`;
 }
 
