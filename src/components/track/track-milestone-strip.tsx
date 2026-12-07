@@ -2,9 +2,9 @@
 
 import { useOptimistic, useTransition } from "react";
 import Link from "next/link";
-import { Headphones, LayoutList, Palette } from "lucide-react";
+import { Flag, Headphones, LayoutList, Palette } from "lucide-react";
 import { setTrackMilestone } from "@/app/actions/completion";
-import { arrangementHref, listenHref, paletteHref } from "@/lib/track-links";
+import { arrangementHref, finishHref, listenHref, paletteHref } from "@/lib/track-links";
 import { paletteReadiness, type PaletteItem } from "@/lib/palette";
 import { HoursRemainingButton } from "@/components/completion/hours-remaining-button";
 import { useToast } from "@/components/toast";
@@ -22,7 +22,8 @@ import { cn } from "@/lib/utils";
 /**
  * Where a track stands, as one band in the header: the six milestones with
  * the current one marked, the hours the user thinks are left, and the ways
- * into its arrangement, its sound palette and its Listen & Identify page.
+ * into its arrangement, its sound palette, its Listen & Identify page and
+ * its finish line.
  *
  * It replaces the five percentage bars. Those asked "how far through each
  * stage are you", which nobody can answer honestly; this asks only "what kind
@@ -39,6 +40,7 @@ export function TrackMilestoneStrip({
   taskMinutes,
   sections,
   palette = [],
+  completing = false,
   variant = "desktop",
 }: {
   trackId: string;
@@ -49,6 +51,8 @@ export function TrackMilestoneStrip({
   sections: TrackSection[];
   /** The track's sound palette (migration 0041); empty when not started. */
   palette?: PaletteItem[];
+  /** Whether the song is in completion mode (migration 0043). */
+  completing?: boolean;
   variant?: "desktop" | "mobile";
 }) {
   const mobile = variant === "mobile";
@@ -124,14 +128,15 @@ export function TrackMilestoneStrip({
         </p>
       </div>
 
-      {/* Four controls do not fit a phone's row, so there they are a two by
-          two grid without their icons — two even rows rather than three and
-          a stray. Each keeps its own text on one line. */}
+      {/* Five controls do not fit a phone's row, so there they are a
+          two-column grid without their icons, the hours figure across the
+          top — even rows rather than a stray. Each keeps its text on one
+          line. */}
       <div
         className={cn(
           "gap-2 [&>*]:whitespace-nowrap",
           mobile
-            ? "grid grid-cols-2 [&>*]:min-w-0 [&>*]:justify-center"
+            ? "grid grid-cols-2 [&>*]:min-w-0 [&>*]:justify-center [&>*:first-child]:col-span-2"
             : "flex shrink-0 items-center",
         )}
       >
@@ -201,6 +206,24 @@ export function TrackMilestoneStrip({
         >
           {!mobile && <Headphones className="h-3.5 w-3.5" aria-hidden />}
           Listen
+        </Link>
+
+        {/* The way to the finish line. Tinted once the song is in completion
+            mode, so the mode is visible from the track itself — and says so
+            in words, not by colour alone. */}
+        <Link
+          href={finishHref(trackId)}
+          aria-label={`Finish line for ${trackName}${completing ? " — in completion mode" : ""}`}
+          className={cn(
+            "inline-flex items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium",
+            mobile ? "h-10" : "h-9",
+            completing
+              ? "border-primary/30 bg-primary/10 text-primary hover:bg-primary/15"
+              : "border-border bg-surface hover:bg-surface-2",
+          )}
+        >
+          {!mobile && <Flag className="h-3.5 w-3.5" aria-hidden />}
+          {completing ? "Completing" : "Finish"}
         </Link>
       </div>
     </div>

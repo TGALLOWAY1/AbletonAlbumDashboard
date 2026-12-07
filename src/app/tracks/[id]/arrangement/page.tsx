@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { BackLink } from "@/components/back-link";
 import { ArrangementEditor } from "@/components/completion/arrangement-editor";
 import { ArrangementStrip } from "@/components/completion/arrangement-strip";
+import { ImportSections } from "@/components/completion/import-sections";
 import { hasPlayableStructure, summarizeArrangement } from "@/lib/arrangement";
 import { ReferenceBlueprint } from "@/components/completion/reference-blueprint";
 import { getOpenActionsForTrack, getTrack } from "@/lib/data/tracks";
@@ -87,6 +88,11 @@ export default async function ArrangementPage({
         sections={track.sections}
         tasks={sectionTasks}
         sounds={track.palette.filter((p) => p.sectionId != null)}
+      />
+
+      <ImportSections
+        trackId={track.id}
+        sections={track.sections.map((s) => ({ id: s.id, name: s.name, bars: s.bars }))}
       />
 
       <ReferenceBlueprint

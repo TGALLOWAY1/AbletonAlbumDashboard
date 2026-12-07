@@ -21,6 +21,7 @@ import { stepNotesHref } from "@/lib/step-notes";
 import { formatMinutes } from "@/lib/task-details";
 import {
   arrangementHref,
+  finishHref,
   paletteHref,
   referenceHref,
   listenHref,
@@ -395,13 +396,26 @@ function TaskStage({
 function FinishStage({ track, planner }: { track: TrackWithDetails; planner: PlannerTrack }) {
   const steps = track.finishingSteps.filter((s) => s.completedAt == null);
   const done = planner.tasks.length === 0 && steps.length === 0;
+  // What blocks finishing is what is required — plus what nobody has decided
+  // about yet, which is listed after it. Optional work never blocks, so once
+  // anything has a priority it is left to the finish line's own page.
+  const required = planner.tasks.filter((t) => t.priority === "required");
+  const undecided = planner.tasks.filter((t) => t.priority == null);
+  const sorted = planner.tasks.some((t) => t.priority != null);
+  const blockers = sorted ? [...required, ...undecided] : planner.tasks;
   return (
     <>
       <Figure
-        value={planner.tasks.length}
-        label={`open ${planner.tasks.length === 1 ? "task" : "tasks"} · ${steps.length} finishing ${
-          steps.length === 1 ? "step" : "steps"
-        } left`}
+        value={sorted ? required.length : planner.tasks.length}
+        label={
+          sorted
+            ? `required ${required.length === 1 ? "task" : "tasks"} open${
+                undecided.length > 0 ? ` · ${undecided.length} not decided` : ""
+              } · ${steps.length} finishing ${steps.length === 1 ? "step" : "steps"} left`
+            : `open ${planner.tasks.length === 1 ? "task" : "tasks"} · ${steps.length} finishing ${
+                steps.length === 1 ? "step" : "steps"
+              } left`
+        }
       />
       {done && (
         <p className="flex items-start gap-1.5 text-sm">
@@ -409,11 +423,11 @@ function FinishStage({ track, planner }: { track: TrackWithDetails; planner: Pla
           <span>Nothing is left open. Listen once more, export, and mark it finished.</span>
         </p>
       )}
-      {planner.tasks.length > 0 && (
+      {blockers.length > 0 && (
         <div>
           <Heading>Blockers</Heading>
           <div className="mt-1">
-            <TaskList tasks={planner.tasks} />
+            <TaskList tasks={blockers} />
           </div>
         </div>
       )}
@@ -435,7 +449,12 @@ function FinishStage({ track, planner }: { track: TrackWithDetails; planner: Pla
           </ul>
         </div>
       )}
-      <Links links={[{ label: "Open track", href: `/tracks/${track.id}` }]} />
+      <Links
+        links={[
+          { label: "Finish line", href: finishHref(track.id) },
+          { label: "Open track", href: `/tracks/${track.id}` },
+        ]}
+      />
     </>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useOptimistic, useState, useTransition } from "react";
+import Link from "next/link";
 import { Check, ListPlus, Plus, Trash2 } from "lucide-react";
 import {
   addPaletteItem,
@@ -24,6 +25,7 @@ import {
   type PaletteItem,
   type PaletteStatus,
 } from "@/lib/palette";
+import { STUDIO_ASSET_LABELS, type StudioAsset } from "@/lib/studio-assets";
 import { cn } from "@/lib/utils";
 
 type Change =
@@ -60,11 +62,18 @@ export function PaletteEditor({
   trackId,
   items,
   sectionNames,
+  matches,
 }: {
   trackId: string;
   items: PaletteItem[];
   /** Section id → name, for sounds added as arranging placeholders. */
   sectionNames: Record<string, string>;
+  /**
+   * Palette item id → what the studio already has that answers it (presets,
+   * loop stacks, starters, layouts, templates), matched on the server by
+   * `assetsForNeed`. Only read for a sound that is still missing.
+   */
+  matches?: Record<string, StudioAsset[]>;
 }) {
   const [optimistic, change] = useOptimistic(items, apply);
   const [pending, startTransition] = useTransition();
@@ -171,6 +180,7 @@ export function PaletteEditor({
                     item={item}
                     busy={item.id.startsWith("temp-")}
                     sectionName={item.sectionId ? sectionNames[item.sectionId] : undefined}
+                    assets={matches?.[item.id] ?? NO_ASSETS}
                     onPatch={(next) => patch(item, next)}
                     onTask={() => makeTask(item)}
                     onDelete={() =>
@@ -236,10 +246,13 @@ export function PaletteEditor({
   );
 }
 
+const NO_ASSETS: StudioAsset[] = [];
+
 function PaletteRow({
   item,
   busy,
   sectionName,
+  assets,
   onPatch,
   onTask,
   onDelete,
@@ -248,6 +261,8 @@ function PaletteRow({
   /** Still being created — its id is not real yet. */
   busy: boolean;
   sectionName?: string;
+  /** Things already in the studio that could be this sound. */
+  assets: StudioAsset[];
   onPatch: (next: { status?: PaletteStatus; required?: boolean; source?: string }) => void;
   onTask: () => void;
   onDelete: () => void;
@@ -326,6 +341,54 @@ function PaletteRow({
           </Button>
         </div>
       </div>
+      {!ready && assets.length > 0 && (
+        // What is already made, before anything new is: the link opens the
+        // asset on its own page, "Use" marks the sound ready with that asset
+        // noted as where it lives.
+        <ul className="flex flex-col gap-1 rounded-md bg-surface-2/60 px-2 py-1.5">
+          <li className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+            Already in your studio
+          </li>
+          {assets.map((asset) => (
+            <li key={`${asset.type}:${asset.id}`} className="flex items-center gap-2 text-xs">
+              <Link
+                href={asset.href}
+                className="max-w-[55%] shrink-0 truncate font-medium text-primary hover:underline"
+              >
+                {asset.name}
+              </Link>
+              <span className="min-w-0 flex-1 truncate text-muted-foreground">
+                {STUDIO_ASSET_LABELS[asset.type]}
+                {asset.detail && ` · ${asset.detail}`}
+              </span>
+              {/* Only something that *is* a sound can be the sound: a preset
+                  or a loop stack. A starter, layout or template is a way to
+                  make it, so it is a link and nothing more. */}
+              {(asset.type === "preset" || asset.type === "loopStack") && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="h-6 shrink-0 px-2 text-xs pointer-coarse:h-9"
+                  disabled={busy}
+                  aria-label={`Use ${asset.name} for ${item.name}`}
+                  onClick={() =>
+                    onPatch({
+                      status: "ready",
+                      source: `${STUDIO_ASSET_LABELS[asset.type]}: ${asset.name}`.slice(
+                        0,
+                        MAX_PALETTE_SOURCE_LENGTH,
+                      ),
+                    })
+                  }
+                >
+                  Use
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
       {ready && (
         <Input
           aria-label={`Where ${item.name} lives`}

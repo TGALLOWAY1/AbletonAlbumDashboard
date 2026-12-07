@@ -145,6 +145,7 @@ export const QUICK_ACTION_KEYS = [
   "log-session",
   "add-track",
   "add-task",
+  "add-bounces",
 ] as const;
 export type QuickActionKey = (typeof QUICK_ACTION_KEYS)[number];
 
@@ -163,6 +164,7 @@ export const QUICK_ACTION_LABELS: Record<QuickActionKey, string> = {
   "log-session": "Log session",
   "add-track": "Add track",
   "add-task": "Add task",
+  "add-bounces": "Add bounces",
 };
 
 export const MAX_QUICK_FAVORITES = 6;
@@ -188,7 +190,9 @@ export const FOCUS_PRESET_MINUTES = [0, 15, 25, 45, 60, 90] as const;
  * cannot be un-done when a session is deleted; a derived one cannot be wrong.
  */
 export const GOAL_METRICS = [
-  // Outcomes first: what came of the work.
+  // The outcome everything else is in service of.
+  "songs_finished",
+  // Then the outcomes along the way: what came of the work.
   "goals_reached",
   "sections",
   "bounces",
@@ -202,6 +206,7 @@ export const GOAL_METRICS = [
 export type GoalMetric = (typeof GOAL_METRICS)[number];
 
 export const GOAL_METRIC_LABELS: Record<GoalMetric, string> = {
+  songs_finished: "Songs finished",
   goals_reached: "Session goals reached",
   sections: "Sections established",
   bounces: "Bounces exported",
@@ -576,6 +581,9 @@ export const WIDGETS = {
     config: z.object({ goals: z.array(goalSchema).max(MAX_GOALS) }),
     defaultConfig: {
       goals: [
+        // A month, not a week: a finished song is the measure, and nobody
+        // finishes one every week.
+        { metric: "songs_finished", target: 1, period: "month" },
         { metric: "goals_reached", target: 3, period: "week" },
         { metric: "sections", target: 2, period: "week" },
         { metric: "tasks", target: 5, period: "week" },

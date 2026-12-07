@@ -28,8 +28,8 @@ Run `pnpm typecheck && pnpm lint && pnpm test` before committing.
   track log. Desktop shows all three side by side in one non-scrolling viewport
   (each pane scrolls itself); mobile shows one at a time behind tabs whose state
   lives in the URL (`src/lib/track-pane.ts`). Identity, the `.als` path, the six
-  milestones with hours remaining and the arrangement, palette and listen links
-  (`TrackMilestoneStrip`), and Start-focus-session all ride in the shared header
+  milestones with hours remaining and the arrangement, palette, listen and
+  finish-line links (`TrackMilestoneStrip`), and Start-focus-session all ride in the shared header
   bar (`src/components/track/track-header-bar.tsx`) because they are status, not
   work.
 - There is no "bottleneck" and no "next action". The next thing to do on a track is
@@ -653,6 +653,106 @@ migration 0042.
 - All of 0042's reads degrade (no observations, never listened, the built-in
   capture row) and its writes return `MIGRATION_0042_MISSING_MESSAGE`.
 
+## Completion system
+
+What connects the pieces above into "this song gets finished". Everything
+here arrived in migration 0043, and none of it is a new dashboard widget.
+
+- **A recommendation is a ranked plan, and it says why.**
+  `recommendSessions({ track, minutes, energy, now })`
+  (`src/lib/recommendations.ts`) plans every track session kind with the same
+  `planSession` and scores each on impact (the song's milestone, required
+  tasks, sound gaps, unsettled sections, a bounce nobody has heard, undecided
+  observations, a growing estimate), fit to the time, and fit to the energy.
+  Each signal carries the sentence it is shown as, so the "why" cannot drift
+  from the score. `topRecommendations` keeps grounded plans only, one per
+  objective. Pure, recomputed every render, nothing stored. **It never
+  invents work**: a kind with nothing behind it is not offered, and a song
+  with nothing to go on gets one first step. Energy is a chip on the planner
+  (client state, default medium) — it is not saved and not a statistic.
+- Accept, modify, or ask again are three controls on the one card
+  (`useSessionPlan`): Start accepts; "Change focus" and the time and energy
+  chips modify; "Another" steps down the ranking. The focus runner shows the
+  same parts (`src/components/planner/plan-parts.tsx`).
+- **Completion mode is a timestamp the user sets** —
+  `tracks.completion_mode_at`, read with `isCompleting(track)`
+  (`src/lib/completion.ts`). Nothing turns it on or off but the switch on the
+  finish page. It changes what is recommended (required work first, optional
+  exploration no longer offered, a finishing session ranked up); it locks
+  nothing.
+- **Scope is the open task list split by `actions.priority`**: required,
+  optional, not decided (`scopeOf`). Only required work counts toward "what
+  is left", and "not decided" is never folded into either side. "Since you
+  started finishing" (`scopeChange`) is counted from row timestamps, so it is
+  a fact about the list and not a tally.
+- **The parking lot is its own table** (`track_parked_ideas`), not a flag on
+  `actions` — so every reader of the open task list is unaffected, and a
+  parked idea cannot become the next action or inflate an estimate.
+  `parkTask` moves a task there (deferring any observations it came from);
+  `restoreIdea` brings one back as a task at the bottom. Deferred
+  observations are *not* copied in: the lot shows their count and links to
+  the refinement workspace, where they already live.
+- **The finish line is `/tracks/[id]/finish`** — one responsive route, like
+  the arrangement and listen pages. Four steps read off the track
+  (`finishLine`): resolve what is required, final creative review, technical
+  checks (the existing `TrackFinishingSteps`), export. The first three are
+  advice. **The only gate is the last: `finishTrack` refuses without
+  `exportConfirmed`**, because a song is finished when its audio exists, not
+  when a box is ticked. "Mark complete" in the track menu links here for the
+  same reason. Finishing unpins the song, stamps `tracks.finished_at`
+  (optionally `final_version_id`), and the page then offers the freed slot
+  to the next song (`nextPinCandidates`: least estimated work first,
+  unestimated last). Reopening clears the date.
+- The finishing checklist is rendered by the page beside `FinishWorkspace`,
+  not passed into it as a node: a server-rendered element handed to that
+  client component as a prop raised a false "unique key" warning.
+- **The estimate trend is read off the log that already exists**
+  (`track_estimates`; `src/lib/estimate-trend.ts`): the newest estimate
+  against the one in force `TREND_WINDOW_DAYS` ago — converging, flat or
+  growing, with a dead band of `TREND_FLAT_HOURS`. It describes and does not
+  grade: a growing estimate is "the song grew, or you learned how much it
+  needs", and it nudges recommendations toward settling scope. Songs with
+  one estimate take no part in a pipeline figure (`pipelineTrend` says how
+  many it compared). `EstimateTrendChart` is a step line — the figure holds
+  until it is changed — drawn in percentages of its box, with a readout line
+  for touch and the full log as a table.
+- **Finished songs are a measured outcome** (`songs_finished`, counted from
+  `tracks.finished_at` while the status is still completed). It leads the
+  Weekly Outcomes defaults over a *month*; nothing increments.
+- **Studio assets are matched to needs by words**
+  (`src/lib/studio-assets.ts`): the palette's categories are free text, so
+  there is no id to join on. `getStudioAssetsCached` flattens presets, loop
+  stacks, session starters, Push layouts and templates into summaries — it
+  never throws and never writes (it does not go through `getSessionStarters`,
+  which seeds). They surface in two places only: beside a plan
+  (`assetsForSession`) and under a missing sound on the palette page
+  (`assetsForNeed`, where "Use" marks the sound ready with the asset noted as
+  its source — presets and loop stacks only, since a template is not a
+  sound). Each links to the asset on its own page (`/library?q=` seeds the
+  library's search); none is re-drawn here.
+- **What the browser can and cannot automate.** A web page cannot watch a
+  folder, see a project's modified date, tell whether a file still exists, or
+  launch Ableton — so none of that is claimed. What is done instead:
+  - *Locators → sections.* `ImportSections` on the arrangement page opens a
+    picked `.als` **in the browser** (`readAlsFile`: gzip via
+    `DecompressionStream`, scanned as a stream so a large set is never held
+    whole) and never uploads it. `planSectionImport` is additive — it never
+    renames, removes or re-statuses a section. The last locator has no
+    length and bars assume 4/4; the preview says both.
+  - *Exports → tracks.* "Add bounces" (a quick action) takes several files
+    and files each under the song its filename names (`matchExportToTrack`:
+    whole-word match, longest name wins, a tie is no match). An unmatched
+    file waits for a choice; it is never guessed.
+  - *Exports → sessions.* The track log shows a bounce as the output of the
+    session it arrived during or within `EXPORT_AFTER_SESSION_MINUTES` of
+    (`sessionForExport`) — derived, so there is no link to go stale.
+  Both upload paths go through `uploadBounce`
+  (`src/components/audio/upload-bounce.ts`).
+- All of 0043's reads degrade (not completing, an empty lot, no finished
+  songs counted) and its writes return `MIGRATION_0043_MISSING_MESSAGE` —
+  except `finishTrack` and `setTrackStatus`, which still finish the song and
+  say the date could not be recorded.
+
 ## Pad Layout Designer
 
 `/pad-layouts` plans a Push 64 Pads performance layout and shows where each
@@ -755,8 +855,9 @@ bounce upload and the Suno round-trip), and link to the shared metadata editor a
 `/tracks/[id]/edit`, the shared finishing-step notes at
 `/tracks/[id]/finishing/[stepKey]`, the shared arrangement workspace at
 `/tracks/[id]/arrangement`, the shared sound palette at
-`/tracks/[id]/palette`, and the shared Listen & Identify page and refinement
-workspace at `/tracks/[id]/listen` and `/tracks/[id]/refine`. The only difference is arrangement — three
+`/tracks/[id]/palette`, the shared Listen & Identify page and refinement
+workspace at `/tracks/[id]/listen` and `/tracks/[id]/refine`, and the shared
+finish line at `/tracks/[id]/finish`. The only difference is arrangement — three
 columns vs. three tabs — which is a viewport constraint, not a feature gap. The `.als` file-path copy
 renders in the desktop header only; it is meaningless on a phone (documented
 exception).

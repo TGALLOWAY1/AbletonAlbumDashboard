@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useState } from "react";
-import { ArrowLeft, Compass, Pause, Play, Square, X } from "lucide-react";
+import { ArrowLeft, Compass, Pause, Play, RefreshCw, Square, X } from "lucide-react";
 import { BackLink } from "@/components/back-link";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -23,14 +23,19 @@ import {
 import type { ActionRow, SessionTypeRow, TrackRow } from "@/lib/types";
 import { focusSessionPath } from "@/lib/starter-run";
 import {
+  PlanAlternatives,
+  PlanAssets,
   PlanDetails,
+  PlanEnergyChips,
   PlanKindSelect,
   PlanTimeChips,
+  PlanWhy,
 } from "@/components/planner/plan-parts";
 import { useSessionPlan } from "@/components/planner/use-session-plan";
 import { targetMinutes } from "@/lib/focus-timer";
 import { SESSION_KIND_INFO, SESSION_KIND_PARAM, type SessionKind } from "@/lib/session-kinds";
 import type { PlannerTrack } from "@/lib/session-planner";
+import type { StudioAsset } from "@/lib/studio-assets";
 
 export function FocusRunner({
   track,
@@ -39,6 +44,7 @@ export function FocusRunner({
   tracks,
   trackTodos,
   plannerTrack = null,
+  studioAssets,
   initialKind = null,
   initialMinutes = null,
 }: {
@@ -49,6 +55,8 @@ export function FocusRunner({
   trackTodos?: ActionRow[];
   /** What the planner reads off this page's track; null on `/focus/new`. */
   plannerTrack?: PlannerTrack | null;
+  /** What the studio already has, for "from your studio" beside the plan. */
+  studioAssets?: StudioAsset[];
   /** `?kind=` — arriving from a quick action opens the page already planned. */
   initialKind?: SessionKind | null;
   /** `?minutes=` */
@@ -65,7 +73,12 @@ export function FocusRunner({
   // this page has always been, which is also how a track-less session opens
   // unless a kind came with it.
   const [planning, setPlanning] = useState(initialKind != null || plannerTrack != null);
-  const planner = useSessionPlan({ track: plannerTrack, initialKind, initialMinutes });
+  const planner = useSessionPlan({
+    track: plannerTrack,
+    initialKind,
+    initialMinutes,
+    assets: studioAssets,
+  });
 
   // The next action is the top of the open task list — an ordering, not a
   // stored flag — so the session goal and the track page always agree about
@@ -271,15 +284,34 @@ export function FocusRunner({
                 </Button>
               </div>
               <PlanTimeChips value={planner.minutes} onChange={planner.setMinutes} />
+              {plannerTrack && (
+                <PlanEnergyChips value={planner.energy} onChange={planner.setEnergy} />
+              )}
               <div className="flex items-center gap-2">
                 <label htmlFor={kindFieldId} className="shrink-0 text-xs text-muted-foreground">
                   Focus
                 </label>
                 <PlanKindSelect id={kindFieldId} value={planner.kind} onChange={planner.setKind} />
+                {planner.hasAnother && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-8 shrink-0 px-2 text-xs pointer-coarse:h-10"
+                    onClick={planner.another}
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" />
+                    Another
+                  </Button>
+                )}
               </div>
               <div>
                 <div className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-                  {planner.plan.grounded ? "Recommended" : "First step"}
+                  {!planner.plan.grounded
+                    ? "First step"
+                    : planner.recommended
+                      ? "Recommended"
+                      : "Your pick"}
                 </div>
                 <p className="mt-0.5 wrap-anywhere text-base font-semibold leading-snug">
                   {planner.plan.objective}
@@ -287,8 +319,17 @@ export function FocusRunner({
                 <p className="mt-1 wrap-anywhere text-xs text-muted-foreground">
                   {planner.plan.reason}
                 </p>
+                {planner.recommendation && (
+                  <PlanWhy recommendation={planner.recommendation} className="mt-2" />
+                )}
               </div>
+              <PlanAlternatives
+                alternatives={planner.alternatives}
+                currentKind={planner.kind}
+                onChoose={planner.choose}
+              />
               <PlanDetails plan={planner.plan} />
+              <PlanAssets suggestions={planner.suggestions} />
             </section>
           ) : (
             <div className="mx-auto mt-1">
@@ -323,6 +364,7 @@ export function FocusRunner({
                   stage: null,
                   estimatedMinutes: null,
                   sectionId: null,
+                  priority: null,
                 })),
                 resources: ctx.brief?.resources ?? [],
                 rule: SESSION_KIND_INFO[ctx.kind].rule ?? null,

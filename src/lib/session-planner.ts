@@ -1,5 +1,9 @@
 import type { SectionStatus, TrackSection } from "@/lib/arrangement";
+import { completionModeSince } from "@/lib/completion";
+import type { EstimatePoint } from "@/lib/estimates";
+import type { ListeningInput } from "@/lib/listening";
 import type { MilestoneKey } from "@/lib/milestones";
+import { toTaskPriority, type TaskPriority } from "@/lib/observations";
 import { paletteReadiness, type PaletteItem } from "@/lib/palette";
 import {
   kindForMilestone,
@@ -13,6 +17,7 @@ import {
   arrangementHref,
   paletteHref,
   referenceHref,
+  finishHref,
   listenHref,
   refineHref,
   trackBouncesHref,
@@ -54,6 +59,8 @@ export type PlannerTask = {
   stage: StageKey | null;
   estimatedMinutes: number | null;
   sectionId: string | null;
+  /** Required, optional, or null for "nobody said" (migration 0042). */
+  priority: TaskPriority | null;
 };
 
 /** What the planner reads off a track. All of it is already on the page. */
@@ -75,6 +82,17 @@ export type PlannerTrack = {
    * (migration 0042) — heard, but neither a task nor set aside.
    */
   pendingObservations: number;
+  /**
+   * Whether the user has put the song into completion mode (migration 0043):
+   * the planner then puts required work first and stops offering optional
+   * exploration.
+   */
+  completing: boolean;
+  /** The user's hours-remaining log, oldest first — the trend. */
+  estimates: EstimatePoint[];
+  /** The newest bounce and the newest listen, for "is there a bounce unheard". */
+  listening: ListeningInput;
+  lastWorkedAt: string | null;
 };
 
 /**
@@ -87,6 +105,7 @@ export function toPlannerTrack(
   tasks: ActionRow[],
   hasBounce: boolean | null,
   pendingObservations = 0,
+  listening: ListeningInput = { latestBounceAt: null, lastListenedAt: null },
 ): PlannerTrack {
   return {
     id: track.id,
@@ -98,6 +117,7 @@ export function toPlannerTrack(
       stage: toStageKey(t.category),
       estimatedMinutes: t.estimated_minutes,
       sectionId: t.section_id ?? null,
+      priority: toTaskPriority(t.priority),
     })),
     sections: track.sections,
     palette: track.palette,
@@ -107,6 +127,10 @@ export function toPlannerTrack(
     hasReference: Boolean(track.reference_name?.trim()),
     hasBounce,
     pendingObservations,
+    completing: completionModeSince(track) != null,
+    estimates: track.estimates ?? [],
+    listening,
+    lastWorkedAt: track.last_worked_at ?? null,
   };
 }
 
@@ -465,43 +489,68 @@ function planFromTasks(
   };
 }
 
-function planCompletion(track: PlannerTrack, minutes: number): SessionPlan {
-  const trackLink: PlanLink = { label: "Finishing checklist", href: `/tracks/${track.id}` };
-  const tasks = tasksThatFit(track.tasks, minutes);
+/**
+ * The order a finishing session takes tasks in: required first, then the
+ * ones nobody has judged, then optional — each group in the list's own
+ * order. In completion mode optional work is left out altogether: it is, by
+ * the user's own marking, not what stands between the song and finished.
+ */
+export function finishingOrder(tasks: PlannerTask[], completing: boolean): PlannerTask[] {
+  const required = tasks.filter((t) => t.priority === "required");
+  const undecided = tasks.filter((t) => t.priority == null);
+  const optional = tasks.filter((t) => t.priority === "optional");
+  return completing ? [...required, ...undecided] : [...required, ...undecided, ...optional];
+}
 
-  if (track.tasks.length > 0) {
+function planCompletion(track: PlannerTrack, minutes: number): SessionPlan {
+  const finish: PlanLink = { label: "Finish line", href: finishHref(track.id) };
+  const ordered = finishingOrder(track.tasks, track.completing);
+  const required = ordered.filter((t) => t.priority === "required");
+  const tasks = tasksThatFit(ordered, minutes);
+
+  if (ordered.length > 0) {
+    const undecided = ordered.filter((t) => t.priority == null).length;
     return {
       ...base("completion", minutes, track.id),
       objective:
         tasks.length === 1 ? tasks[0].description : `Clear ${plural(tasks.length, "blocker")} from the list`,
-      reason: `${plural(track.tasks.length, "open task")} between this song and finished.`,
+      reason:
+        required.length > 0
+          ? `${plural(required.length, "required task")} between this song and finished${
+              undecided > 0 ? `, and ${undecided} more nobody has marked` : ""
+            }.`
+          : `${plural(ordered.length, "open task")} on this song, none marked required yet — deciding which are is part of finishing.`,
       startingAction: `Open the project and go straight to: ${tasks[0].description}.`,
       tasks,
-      resources: [trackLink],
+      resources: [finish],
       grounded: true,
     };
   }
+  // With no tasks left, wrapping up is only a recommendation for a song that
+  // is actually near the end. For one still being written it is a thing the
+  // user can choose, not something the planner should put forward.
+  const nearTheEnd = track.completing || track.milestone === "mixing" || track.milestone === "finish";
   if (track.finishingOpen.length > 0) {
     return {
       ...base("completion", minutes, track.id),
       objective: track.finishingOpen[0],
-      reason: `No open tasks; ${plural(track.finishingOpen.length, "finishing step")} still unticked.`,
+      reason: `Nothing required is open; ${plural(track.finishingOpen.length, "finishing step")} still unticked.`,
       definitionOfDone: `"${track.finishingOpen[0]}" is ticked on the finishing checklist.`,
-      startingAction: `Open the finishing checklist and start on: ${track.finishingOpen[0]}.`,
+      startingAction: `Open the finish line and start on: ${track.finishingOpen[0]}.`,
       tasks: [],
-      resources: [trackLink],
-      grounded: true,
+      resources: [finish],
+      grounded: nearTheEnd,
     };
   }
   return {
     ...base("completion", minutes, track.id),
     objective: `Export the final version of ${track.name}`,
-    reason: "No open tasks and nothing left on the finishing checklist.",
+    reason: "Nothing required is open and the finishing checklist is ticked through.",
     definitionOfDone: "The final export exists and the song is marked finished.",
-    startingAction: "Listen once more start to finish, then export.",
+    startingAction: "Listen once more start to finish, then export and confirm it on the finish line.",
     tasks: [],
-    resources: [trackLink],
-    grounded: true,
+    resources: [finish],
+    grounded: nearTheEnd,
   };
 }
 

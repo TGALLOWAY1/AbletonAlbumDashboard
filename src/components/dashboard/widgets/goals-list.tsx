@@ -11,6 +11,7 @@ import {
   Headphones,
   LayoutList,
   ListChecks,
+  Trophy,
   type LucideIcon,
 } from "lucide-react";
 import { WidgetBody, WidgetHeader } from "@/components/dashboard/widget-parts";
@@ -26,6 +27,7 @@ const METRIC_ICONS: Record<GoalMetric, LucideIcon> = {
   minutes: Clock,
   tasks: ListChecks,
   days: CalendarDays,
+  songs_finished: Trophy,
   goals_reached: Flag,
   sections: LayoutList,
   bounces: AudioLines,

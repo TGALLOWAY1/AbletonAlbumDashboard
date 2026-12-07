@@ -26,6 +26,16 @@ function warnListensOnce() {
   );
 }
 
+let warnedFinished = false;
+function warnFinishedOnce() {
+  if (warnedFinished) return;
+  warnedFinished = true;
+  console.warn(
+    "[outcomes] tracks.finished_at is missing — apply supabase/migrations/" +
+      "0043_completion_system.sql to count songs finished.",
+  );
+}
+
 /**
  * Every outcome in the last `days` days: goals reached, sections established,
  * bounces exported. One read for every outcome goal on the dashboard.
@@ -39,7 +49,7 @@ export async function fetchOutcomeEvents(days = 31): Promise<OutcomeEvent[]> {
   const supabase = getServerSupabase();
   const since = new Date(Date.now() - days * 86_400_000).toISOString();
 
-  const [goals, sections, bounces, listens] = await Promise.all([
+  const [goals, sections, bounces, listens, finished] = await Promise.all([
     supabase
       .from("sessions")
       .select("started_at, track_id, track:tracks!sessions_track_id_fkey(owner_id)")
@@ -60,6 +70,15 @@ export async function fetchOutcomeEvents(days = 31): Promise<OutcomeEvent[]> {
       .from("track_listens")
       .select("listened_at, track_id, track:tracks!inner(owner_id)")
       .gte("listened_at", since),
+    // A song counts as finished only while it still is: reopening one clears
+    // the date (`setTrackStatus`), and the status is checked as well so a row
+    // changed by hand cannot leave a finished date on an active song.
+    supabase
+      .from("tracks")
+      .select("id, finished_at")
+      .eq("owner_id", OWNER_ID)
+      .eq("status", "completed")
+      .gte("finished_at", since),
   ]);
 
   const events: OutcomeEvent[] = [];
@@ -104,6 +123,19 @@ export async function fetchOutcomeEvents(days = 31): Promise<OutcomeEvent[]> {
       Owned & { listened_at: string; track_id: string }
     >) {
       if (mine(row)) events.push({ kind: "listen", at: row.listened_at, trackId: row.track_id });
+    }
+  }
+
+  // The finished date arrived in 0043. Without it nobody knows *when* a song
+  // was finished, so none can be placed in a window.
+  if (isMissingColumn(finished.error)) warnFinishedOnce();
+  else if (finished.error) throw finished.error;
+  else {
+    for (const row of (finished.data ?? []) as unknown as Array<{
+      id: string;
+      finished_at: string | null;
+    }>) {
+      if (row.finished_at) events.push({ kind: "finished", at: row.finished_at, trackId: row.id });
     }
   }
 

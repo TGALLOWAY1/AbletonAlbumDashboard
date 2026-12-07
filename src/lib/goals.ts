@@ -116,6 +116,8 @@ export function goalLabel(goal: Goal): string {
       return `${plural(goal.target, "task", "tasks")} done ${when}`;
     case "days":
       return `${plural(goal.target, "day", "days")} worked ${when}`;
+    case "songs_finished":
+      return `${plural(goal.target, "song", "songs")} finished ${when}`;
     case "goals_reached":
       return `${plural(goal.target, "session goal", "session goals")} reached ${when}`;
     case "sections":
@@ -153,6 +155,8 @@ export function measureGoalMetric(
   switch (metric) {
     case "tasks":
       return getTasksCompletedBetween(tasks, start, now).length;
+    case "songs_finished":
+      return countOutcomes(outcomes, "finished", start, now);
     case "goals_reached":
       return countOutcomes(outcomes, "goal", start, now);
     case "sections":

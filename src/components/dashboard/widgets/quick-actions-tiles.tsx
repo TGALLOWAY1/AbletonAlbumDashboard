@@ -6,6 +6,7 @@ import {
   AudioWaveform,
   Blocks,
   CalendarPlus,
+  FileAudio,
   Flag,
   Headphones,
   Lightbulb,
@@ -21,6 +22,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { addTrackTodo } from "@/app/actions/track-todos";
+import { AddBouncesDialog } from "@/components/audio/add-bounces-dialog";
 import { SessionFormDialog } from "@/components/sessions/session-form-dialog";
 import { useToast } from "@/components/toast";
 import type { PickableTrack } from "@/components/track-picker";
@@ -64,6 +66,7 @@ const ICONS: Record<QuickActionKey, LucideIcon> = {
   "log-session": CalendarPlus,
   "add-track": Plus,
   "add-task": ListPlus,
+  "add-bounces": FileAudio,
 };
 
 /*
@@ -98,7 +101,7 @@ const TILE_ROOMY_CLASS = "widget-h3:gap-2 widget-h3:text-sm widget-h3:[&_svg]:si
 const TILE_PRIMARY_CLASS =
   "border-primary/30 bg-primary/10 text-primary hover:bg-primary/15";
 
-type DialogKey = "log-session" | "add-task" | "capture-idea";
+type DialogKey = "log-session" | "add-task" | "capture-idea" | "add-bounces";
 
 export function QuickActionsTiles({
   favorites,
@@ -210,6 +213,13 @@ export function QuickActionsTiles({
         onOpenChange={(open) => setDialog(open ? "capture-idea" : null)}
         trackId={trackId}
         trackName={trackName}
+      />
+      <AddBouncesDialog
+        open={dialog === "add-bounces"}
+        onOpenChange={(open) => setDialog(open ? "add-bounces" : null)}
+        // A finished song takes no more bounces from a shortcut; its own
+        // track log still does.
+        tracks={tracks.filter((t) => t.status !== "completed" && t.status !== "archived")}
       />
     </>
   );

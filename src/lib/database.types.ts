@@ -928,6 +928,41 @@ export type Database = {
         Relationships: [
         ];
       };
+      track_parked_ideas: {
+        Row: {
+          body: string;
+          category: string | null;
+          created_at: string;
+          estimated_minutes: number | null;
+          id: string;
+          track_id: string;
+        };
+        Insert: {
+          body: string;
+          category?: string | null;
+          created_at?: string;
+          estimated_minutes?: number | null;
+          id?: string;
+          track_id: string;
+        };
+        Update: {
+          body?: string;
+          category?: string | null;
+          created_at?: string;
+          estimated_minutes?: number | null;
+          id?: string;
+          track_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "track_parked_ideas_track_id_fkey";
+            columns: ["track_id"];
+            isOneToOne: false;
+            referencedRelation: "tracks";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       track_stages: {
         Row: {
           complete: boolean;
@@ -1477,6 +1512,9 @@ export type Database = {
       };
       tracks: {
         Row: {
+          completion_mode_at: string | null;
+          finished_at: string | null;
+          final_version_id: string | null;
           reference_name: string | null;
           milestone: string | null;
           album_id: string | null;
@@ -1498,6 +1536,9 @@ export type Database = {
           updated_at: string;
         };
         Insert: {
+          completion_mode_at?: string | null;
+          finished_at?: string | null;
+          final_version_id?: string | null;
           reference_name?: string | null;
           milestone?: string | null;
           album_id?: string | null;
@@ -1519,6 +1560,9 @@ export type Database = {
           updated_at?: string;
         };
         Update: {
+          completion_mode_at?: string | null;
+          finished_at?: string | null;
+          final_version_id?: string | null;
           reference_name?: string | null;
           milestone?: string | null;
           album_id?: string | null;

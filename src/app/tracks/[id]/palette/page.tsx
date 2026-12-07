@@ -3,10 +3,12 @@ import { notFound } from "next/navigation";
 import { BackLink } from "@/components/back-link";
 import { PaletteEditor } from "@/components/completion/palette-editor";
 import { Button } from "@/components/ui/button";
+import { getStudioAssetsCached } from "@/lib/data/studio-assets";
 import { getTrack } from "@/lib/data/tracks";
 import { MILESTONE_DONE_WHEN } from "@/lib/milestones";
 import { paletteReadiness, readinessText } from "@/lib/palette";
 import { focusHref } from "@/lib/session-kinds";
+import { assetsForNeed, type StudioAsset } from "@/lib/studio-assets";
 import { arrangementHref } from "@/lib/track-links";
 import { trackPaneHref } from "@/lib/track-pane";
 import { isMobileUserAgent } from "@/lib/user-agent";
@@ -31,8 +33,22 @@ export default async function PalettePage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const [track, mobile] = await Promise.all([getTrack(id), isMobileUserAgent()]);
+  const [track, mobile, assets] = await Promise.all([
+    getTrack(id),
+    isMobileUserAgent(),
+    // Never throws: a shelf that cannot be read simply offers nothing.
+    getStudioAssetsCached(),
+  ]);
   if (!track) notFound();
+
+  // What the studio already has for each sound that is still missing — so the
+  // first move on a gap can be "use the one I made", not "make another".
+  const matches: Record<string, StudioAsset[]> = {};
+  for (const item of track.palette) {
+    if (item.status === "ready") continue;
+    const found = assetsForNeed(item, assets, { limit: 3 });
+    if (found.length > 0) matches[item.id] = found;
+  }
 
   const readiness = paletteReadiness(track.palette);
   const backHref = mobile ? trackPaneHref(track.id, "tasks") : `/tracks/${track.id}`;
@@ -98,7 +114,12 @@ export default async function PalettePage({
         </div>
       )}
 
-      <PaletteEditor trackId={track.id} items={track.palette} sectionNames={sectionNames} />
+      <PaletteEditor
+        trackId={track.id}
+        items={track.palette}
+        sectionNames={sectionNames}
+        matches={matches}
+      />
 
       <p className="text-xs text-muted-foreground">
         Looking for something you already made?{" "}

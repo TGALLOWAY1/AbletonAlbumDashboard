@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, Disc3, Headphones, LayoutList, Play } from "lucide-react";
+import { ChevronLeft, ChevronRight, Disc3, Flag, Headphones, LayoutList, Play } from "lucide-react";
 import { ArrangementStrip } from "@/components/completion/arrangement-strip";
+import { EstimateTrendLine } from "@/components/completion/estimate-trend-line";
 import { HoursRemainingButton } from "@/components/completion/hours-remaining-button";
 import { MilestoneSelect } from "@/components/completion/milestone-select";
 import { CopyPathButton } from "@/components/copy-path-button";
@@ -9,6 +10,7 @@ import { SelectTrackLink } from "@/components/dashboard/select-track-link";
 import { WidgetBody, WidgetEmpty, WidgetHeader } from "@/components/dashboard/widget-parts";
 import { LocalDate } from "@/components/local-date";
 import { Button } from "@/components/ui/button";
+import { isCompleting } from "@/lib/completion";
 import { carouselNeighbours } from "@/lib/dashboard/selection";
 import { WIDGETS, type WidgetProps } from "@/lib/dashboard/widgets";
 import { getContextTrack, type ContextTrack } from "@/lib/data/dashboard";
@@ -16,7 +18,7 @@ import { getRecentHandoffs } from "@/lib/data/handoffs";
 import { formatHoursRemaining } from "@/lib/estimates";
 import { hasHandoffContent, type SessionHandoff } from "@/lib/handoff";
 import { trackMilestone } from "@/lib/milestones";
-import { arrangementHref, trackReviewHref } from "@/lib/track-links";
+import { arrangementHref, finishHref, trackReviewHref } from "@/lib/track-links";
 import type { TrackWithDetails } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -250,13 +252,27 @@ function CurrentTrackCard({
                 {track.name}
               </Link>
             </h2>
-            <div className="mt-1.5">
+            <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
               <MilestoneSelect
                 trackId={track.id}
                 trackName={track.name}
                 milestone={trackMilestone(track)}
                 tone={art ? "dark" : "light"}
               />
+              {isCompleting(track) && (
+                <Link
+                  href={finishHref(track.id)}
+                  className={cn(
+                    "inline-flex h-7 items-center gap-1 rounded-md border px-2 text-xs font-medium outline-none focus-visible:ring-2 pointer-coarse:h-9",
+                    art
+                      ? "border-white/30 bg-white/15 text-white focus-visible:ring-white"
+                      : "border-primary/30 bg-primary/10 text-primary focus-visible:ring-ring",
+                  )}
+                >
+                  <Flag aria-hidden className="size-3" />
+                  Completing
+                </Link>
+              )}
             </div>
           </div>
 
@@ -289,6 +305,16 @@ function CurrentTrackCard({
             >
               {track.hoursRemaining == null ? "Set hours remaining" : "remaining"}
             </span>
+            {/* Which way the estimate has been moving, once there are two
+                figures to compare. Words, not an arrow: "up" is not bad news. */}
+            <EstimateTrendLine
+              points={track.estimates}
+              form="short"
+              className={cn(
+                "mt-0.5 hidden text-[11px] widget-h3:block dash-stack:block",
+                art ? "text-white/70" : "text-muted-foreground",
+              )}
+            />
           </HoursRemainingButton>
         </div>
 

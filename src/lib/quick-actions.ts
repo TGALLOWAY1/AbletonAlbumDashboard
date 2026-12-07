@@ -16,7 +16,7 @@ import { listenHref, paletteHref, referenceHref } from "@/lib/track-links";
  */
 export type QuickActionTarget =
   | { type: "link"; href: string }
-  | { type: "dialog"; dialog: "log-session" | "add-task" | "capture-idea" };
+  | { type: "dialog"; dialog: "log-session" | "add-task" | "capture-idea" | "add-bounces" };
 
 const SESSION_ACTIONS: Partial<Record<QuickActionKey, SessionKind>> = {
   "sound-design": "sound_design",
@@ -51,6 +51,8 @@ export function quickActionTarget(
     case "log-session":
     case "add-task":
     case "capture-idea":
+    // Not tied to the selected track: the files say which songs they are.
+    case "add-bounces":
       return { type: "dialog", dialog: key };
     default:
       return { type: "link", href: "/" };

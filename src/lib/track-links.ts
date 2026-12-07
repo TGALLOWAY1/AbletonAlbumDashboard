@@ -58,3 +58,8 @@ export function paletteHref(trackId: string): string {
 export function referenceHref(trackId: string): string {
   return `/tracks/${trackId}/arrangement#reference`;
 }
+
+/** The finish line: completion mode, scope, the parking lot and the last steps. */
+export function finishHref(trackId: string): string {
+  return `/tracks/${trackId}/finish`;
+}

@@ -9,7 +9,8 @@ import {
   type AnalyticsTaskCompletion,
   type RangeKey,
 } from "@/lib/analytics";
-import { formatHoursRemaining } from "@/lib/estimates";
+import { pipelineTrend, pipelineTrendText } from "@/lib/estimate-trend";
+import { formatHoursRemaining, type EstimatePoint } from "@/lib/estimates";
 import { useIsClient } from "@/lib/use-is-client";
 import { cn, formatDuration } from "@/lib/utils";
 
@@ -28,6 +29,7 @@ export function ProgressOverviewBody({
   hours,
   estimatedCount,
   trackCount,
+  estimateLogs,
   range,
   sessions,
   taskCompletions,
@@ -38,6 +40,8 @@ export function ProgressOverviewBody({
   estimatedCount: number;
   /** How many songs are pinned. */
   trackCount: number;
+  /** Each pinned song's estimate log, oldest first — for the trend line. */
+  estimateLogs: EstimatePoint[][];
   range: RangeKey;
   sessions: AnalyticsSession[];
   taskCompletions: AnalyticsTaskCompletion[];
@@ -58,6 +62,22 @@ export function ProgressOverviewBody({
         ? getRangeStats({ sessions, tasks: taskCompletions, range, now: new Date() })
         : null,
     [isClient, sessions, taskCompletions, range],
+  );
+
+  // Whether the pinned songs are getting closer, by the user's own estimates:
+  // only songs estimated more than once take part, and the line says how
+  // many that is. Compared against "now", so it waits for the browser too.
+  const trend = useMemo(
+    () =>
+      isClient
+        ? pipelineTrendText(
+            pipelineTrend(
+              estimateLogs.map((estimates) => ({ estimates })),
+              new Date(),
+            ),
+          )
+        : null,
+    [isClient, estimateLogs],
   );
 
   const songs = (n: number) => `${n} pinned ${n === 1 ? "song" : "songs"}`;
@@ -99,6 +119,11 @@ export function ProgressOverviewBody({
           <p className="text-xs text-muted-foreground widget-h4:text-[11px] @md/widget:widget-h3:text-[11px]">
             {coverage}
           </p>
+          {trend && (
+            <p className="hidden text-xs text-muted-foreground widget-h3:block widget-h4:text-[11px] dash-stack:block @md/widget:block @md/widget:widget-h3:text-[11px]">
+              <span className="font-medium text-foreground">{trend}</span> in the last 4 weeks
+            </p>
+          )}
           {/* The smallest box has no figures, so it gets one of them as a line. */}
           <p className="text-xs text-muted-foreground widget-h3:hidden dash-stack:hidden @md/widget:hidden">
             {time ? (

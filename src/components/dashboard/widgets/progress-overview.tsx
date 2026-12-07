@@ -74,6 +74,7 @@ export async function ProgressOverviewWidget({
           }
           estimatedCount={estimated.length}
           trackCount={pinned.length}
+          estimateLogs={pinned.map((t) => t.estimates)}
           range={config.range}
           sessions={trimSeriesToDays(sessions, (s) => s.startedAt, days, now)}
           taskCompletions={trimSeriesToDays(

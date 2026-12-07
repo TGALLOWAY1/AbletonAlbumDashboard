@@ -6,15 +6,16 @@ import type {
 import { WIDGETS, type WidgetProps } from "@/lib/dashboard/widgets";
 import { getContextTrack, getSessionTypesCached } from "@/lib/data/dashboard";
 import { getPlannerTrack } from "@/lib/data/planner";
+import { getStudioAssetsCached } from "@/lib/data/studio-assets";
 
 /**
  * The Session Planner widget: turn "I have half an hour" into a session with
  * an objective, for the track the dashboard is pointed at.
  *
  * This file gathers what the plan is made from — the track's open tasks,
- * palette, sections and finishing checklist — and hands it to the client
- * panel, which owns the two choices (time, focus) and computes the plan with
- * the pure `planSession`. Nothing is stored: a plan is a reading of the track
+ * palette, sections, finishing checklist, listening state and estimate log —
+ * and hands it to the client panel, which owns the choices (time, energy)
+ * and ranks the possible sessions with the pure `recommendSessions`. Nothing is stored: a plan is a reading of the track
  * as it stands, so ticking a task or filling a palette gap changes the
  * recommendation on the next render.
  *
@@ -28,7 +29,12 @@ export async function SessionPlannerWidget({
     getContextTrack(config.trackId, selectedTrackId),
     getSessionTypesCached(),
   ]);
-  const plannerTrack = track ? await getPlannerTrack(track) : null;
+  // The studio's shelves are read once per request and never throw: a
+  // suggestion that cannot be loaded is simply not made.
+  const [plannerTrack, assets] = await Promise.all([
+    track ? getPlannerTrack(track) : null,
+    getStudioAssetsCached(),
+  ]);
 
   // The live timer face looks a running session's track up in this list for
   // its cover and name. The shortlist plus the planned track covers every
@@ -54,6 +60,7 @@ export async function SessionPlannerWidget({
     <SessionPlannerPanel
       title={WIDGETS["session-planner"].name}
       track={plannerTrack}
+      assets={assets}
       timerTracks={timerTracks}
       sessionTypes={types}
     />

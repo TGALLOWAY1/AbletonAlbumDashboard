@@ -4,6 +4,7 @@ import { getTrack, getOpenActionsForTrack } from "@/lib/data/tracks";
 import { getSessionTypes } from "@/lib/data/session-types";
 import { getAllTracks } from "@/lib/data/tracks";
 import { getPlannerTrack } from "@/lib/data/planner";
+import { getStudioAssetsCached } from "@/lib/data/studio-assets";
 import { toSessionKind } from "@/lib/session-kinds";
 import { readPlannerMinutes } from "@/lib/session-planner";
 
@@ -21,11 +22,12 @@ export default async function FocusPage({
   const track = await getTrack(trackId);
   if (!track) notFound();
 
-  const [sessionTypes, tracks, trackTodos, plannerTrack] = await Promise.all([
+  const [sessionTypes, tracks, trackTodos, plannerTrack, studioAssets] = await Promise.all([
     getSessionTypes(),
     getAllTracks(),
     getOpenActionsForTrack(trackId),
     getPlannerTrack(track),
+    getStudioAssetsCached(),
   ]);
 
   // Carries the in-place session type picker's choice across a track switch
@@ -44,6 +46,7 @@ export default async function FocusPage({
       tracks={tracks}
       trackTodos={trackTodos}
       plannerTrack={plannerTrack}
+      studioAssets={studioAssets}
       initialKind={toSessionKind(sp.kind)}
       initialMinutes={readPlannerMinutes(sp.minutes)}
     />

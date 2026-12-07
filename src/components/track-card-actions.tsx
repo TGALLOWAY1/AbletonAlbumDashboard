@@ -5,6 +5,7 @@ import { useTransition } from "react";
 import { setTrackStatus } from "@/app/actions/tracks";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { useToast } from "@/components/toast";
+import { finishHref } from "@/lib/track-links";
 
 export function TrackCardActions({
   trackId,
@@ -33,15 +34,11 @@ export function TrackCardActions({
       <DropdownMenuItem asChild>
         <Link href={`/tracks/${trackId}/edit`}>Change album…</Link>
       </DropdownMenuItem>
+      {/* Finishing has one door: the finish line, where the export is
+          confirmed. A menu item that flipped the status would skip that. */}
       {status !== "completed" && (
-        <DropdownMenuItem
-          disabled={pending}
-          onSelect={(e) => {
-            e.preventDefault();
-            run("completed");
-          }}
-        >
-          Mark complete
+        <DropdownMenuItem asChild>
+          <Link href={finishHref(trackId)}>Finish this song…</Link>
         </DropdownMenuItem>
       )}
       {status !== "backlog" && (

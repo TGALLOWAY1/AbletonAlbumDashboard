@@ -49,7 +49,15 @@ function section(name: string, status: TrackSection["status"], bars: number | nu
 }
 
 function task(description: string, over: Partial<PlannerTask> = {}): PlannerTask {
-  return { id: description, description, stage: null, estimatedMinutes: null, sectionId: null, ...over };
+  return {
+    id: description,
+    description,
+    stage: null,
+    estimatedMinutes: null,
+    sectionId: null,
+    priority: null,
+    ...over,
+  };
 }
 
 function track(over: Partial<PlannerTrack> = {}): PlannerTrack {
@@ -64,6 +72,10 @@ function track(over: Partial<PlannerTrack> = {}): PlannerTrack {
     finishingOpen: [],
     hasReference: false,
     hasBounce: true,
+    completing: false,
+    estimates: [],
+    listening: { latestBounceAt: null, lastListenedAt: null },
+    lastWorkedAt: null,
     ...over,
   };
 }
@@ -390,7 +402,7 @@ describe("quick actions", () => {
     for (const key of QUICK_ACTION_KEYS) {
       const target = quickActionTarget(key, TRACK);
       if (target.type === "link") expect(target.href.startsWith("/")).toBe(true);
-      else expect(["log-session", "add-task", "capture-idea"]).toContain(target.dialog);
+      else expect(["log-session", "add-task", "capture-idea", "add-bounces"]).toContain(target.dialog);
     }
   });
 });

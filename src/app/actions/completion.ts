@@ -13,6 +13,7 @@ import {
 import { revalidateTrackSurfaces } from "@/lib/revalidate-track";
 import { MILESTONE_KEYS } from "@/lib/milestones";
 import { hoursSchema, isNewEstimate, roundHours } from "@/lib/estimates";
+import { importSectionsSchema, planSectionImport } from "@/lib/als-locators";
 import {
   addSectionSchema,
   MAX_SECTIONS,
@@ -236,6 +237,79 @@ export async function addStarterSections(trackId: string): Promise<CompletionRes
 
   revalidateTrackSurfaces(id.data);
   return OK;
+}
+
+export type ImportSectionsResult = CompletionResult & { added: number; filled: number };
+
+/**
+ * Bring in sections read from an Ableton project's locators
+ * (`src/lib/als-locators.ts`). The file itself never reaches the server —
+ * only the names and bar counts the browser read out of it.
+ *
+ * Additive by construction: `planSectionImport` keeps every existing section
+ * as it is, adds the ones the song lacks as not-arranged placeholders in the
+ * project's order, and fills a bar count only where there was none.
+ */
+export async function importSections(input: {
+  trackId: string;
+  sections: { name: string; bars: number | null }[];
+}): Promise<ImportSectionsResult> {
+  const parsed = importSectionsSchema.safeParse(input);
+  if (!parsed.success) return { error: firstIssue(parsed.error), added: 0, filled: 0 };
+  const { trackId, sections } = parsed.data;
+  const supabase = getServerSupabase();
+
+  try {
+    if (!(await ownsTrack(trackId))) return { error: NOT_FOUND, added: 0, filled: 0 };
+    const existing = await supabase
+      .from("track_sections")
+      .select("id, name, bars, sort_order, created_at")
+      .eq("track_id", trackId)
+      .order("sort_order", { ascending: true })
+      .order("created_at", { ascending: true });
+    if (existing.error) throw existing.error;
+
+    const plan = planSectionImport(existing.data ?? [], sections);
+    if (plan.added === 0 && plan.filled === 0) return { error: null, added: 0, filled: 0 };
+
+    const inserts = plan.order.flatMap((slot, index) =>
+      slot.kind === "new"
+        ? [{ track_id: trackId, name: slot.name, bars: slot.bars, sort_order: index }]
+        : [],
+    );
+    if (inserts.length > 0) {
+      const inserted = await supabase.from("track_sections").insert(inserts);
+      if (inserted.error) throw inserted.error;
+    }
+    const moved = await Promise.all(
+      plan.order.flatMap((slot, index) =>
+        slot.kind === "existing"
+          ? [
+              supabase
+                .from("track_sections")
+                .update(
+                  slot.fillBars != null
+                    ? { sort_order: index, bars: slot.fillBars }
+                    : { sort_order: index },
+                )
+                .eq("track_id", trackId)
+                .eq("id", slot.id),
+            ]
+          : [],
+      ),
+    );
+    const failed = moved.find((r) => r.error);
+    if (failed?.error) throw failed.error;
+
+    revalidateTrackSurfaces(trackId);
+    return { error: null, added: plan.added, filled: plan.filled };
+  } catch (e) {
+    return {
+      ...fail("[importSections]", e, "Could not import the sections. Please try again."),
+      added: 0,
+      filled: 0,
+    };
+  }
 }
 
 /**

@@ -394,6 +394,10 @@ describe("listening in the planner and the shortcuts", () => {
     hasReference: false,
     hasBounce: true,
     pendingObservations: 0,
+    completing: false,
+    estimates: [],
+    listening: { latestBounceAt: null, lastListenedAt: null },
+    lastWorkedAt: null,
   };
 
   it("sends a listening session to the Listen & Identify page", () => {
@@ -414,7 +418,7 @@ describe("listening in the planner and the shortcuts", () => {
       track: {
         ...base,
         pendingObservations: 4,
-        tasks: [{ id: "t", description: "Fix the fill", stage: "refinement", estimatedMinutes: 15, sectionId: null }],
+        tasks: [{ id: "t", description: "Fix the fill", stage: "refinement", estimatedMinutes: 15, sectionId: null, priority: null }],
       },
       minutes: 30,
       kind: "refinement",
