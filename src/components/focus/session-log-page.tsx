@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { AudioLines, RotateCcw } from "lucide-react";
 import { BackLink } from "@/components/back-link";
 import { Button } from "@/components/ui/button";
@@ -34,6 +34,7 @@ import {
 import { SessionOutcomeRating } from "./session-outcome-rating";
 import { SessionCompletionSummary } from "./session-completion-summary";
 import { StarterSessionWrapUp } from "@/components/session-starters/session-wrap-up";
+import { leaveFor } from "@/lib/nav-stack";
 
 const EMPTY_ACTIVITIES: ActivityState = Object.fromEntries(
   PRODUCTION_ACTIVITIES.map((a) => [a.key, { minutes: 0, note: "" }]),
@@ -47,6 +48,7 @@ export function SessionLogPage({
   sessionTypes: SessionTypeRow[];
 }) {
   const router = useRouter();
+  const pathname = usePathname() ?? "/focus/log";
   const ctx = useFocusSession();
   const [pending, startTx] = useTransition();
   const [settled, setSettled] = useState(false);
@@ -218,8 +220,7 @@ export function SessionLogPage({
       return;
     setLeaving(true);
     ctx.reset();
-    router.push(track ? `/tracks/${track.id}` : "/");
-    router.refresh();
+    leaveFor(router, pathname, track ? `/tracks/${track.id}` : "/");
   };
 
   const save = () => {
@@ -266,8 +267,10 @@ export function SessionLogPage({
         result.warnings.forEach((warning) => toast(warning));
         setLeaving(true);
         ctx.reset();
-        router.push(track ? `/tracks/${track.id}` : "/");
-        router.refresh();
+        // Back to where the session started rather than a fresh copy of it:
+        // a pushed track page put this finished log, and the timer, behind
+        // the track's own Back arrow.
+        leaveFor(router, pathname, track ? `/tracks/${track.id}` : "/");
       } catch (e) {
         toast((e as Error).message);
       }
@@ -314,8 +317,11 @@ export function SessionLogPage({
     <div className="mx-auto flex w-full max-w-xl flex-col gap-4 pb-8">
       {/* Header */}
       <div className="flex items-center gap-2">
+        {/* Not the timer: a stopped session cannot restart, and the timer
+            forwards a stopped session straight back here. The session stays
+            stopped and unlogged, and the focus pill offers to log it. */}
         <BackLink
-          fallback={track ? `/focus/${track.id}` : "/focus/new"}
+          fallback={track ? `/tracks/${track.id}` : "/"}
           label="Back"
           variant="icon"
           className="h-9 w-9"
