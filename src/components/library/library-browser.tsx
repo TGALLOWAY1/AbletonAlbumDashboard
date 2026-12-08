@@ -63,16 +63,19 @@ export function LibraryBrowser({
   loopStacks,
   presets,
   collections,
+  initialQuery = "",
 }: {
   loopStacks: LoopStack[];
   presets: Preset[];
   collections: LibraryCollection[];
+  /** Search text to open on (`/library?q=`). Only the starting value. */
+  initialQuery?: string;
 }) {
   const router = useRouter();
   const { toast } = useToast();
 
-  const [filters, setFilters] = React.useState<LibraryFilters>(
-    DEFAULT_LIBRARY_FILTERS,
+  const [filters, setFilters] = React.useState<LibraryFilters>(() =>
+    initialQuery ? { ...DEFAULT_LIBRARY_FILTERS, query: initialQuery } : DEFAULT_LIBRARY_FILTERS,
   );
   const [focus, setFocus] = React.useState<LibraryTypeFocus>(null);
   const [category, setCategory] = React.useState<PresetCategory | "All">("All");

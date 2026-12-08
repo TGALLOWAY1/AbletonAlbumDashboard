@@ -24,6 +24,7 @@ export function useWaveform(
 ) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const wsRef = useRef<WaveSurfer | null>(null);
+  const mediaRef = useRef<HTMLAudioElement | null>(null);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
   const [playing, setPlaying] = useState(false);
@@ -39,6 +40,7 @@ export function useWaveform(
         const url = await getSignedUrl(storagePath);
         if (cancelled || !containerRef.current) return;
         media = new Audio();
+        mediaRef.current = media;
         media.preload = "metadata";
         media.addEventListener("loadedmetadata", () => {
           if (cancelled || !media) return;
@@ -82,6 +84,7 @@ export function useWaveform(
       cancelled = true;
       ws?.destroy();
       wsRef.current = null;
+      mediaRef.current = null;
       // wavesurfer does not tear down an element it was handed.
       if (media) {
         media.pause();
@@ -105,7 +108,38 @@ export function useWaveform(
     wsRef.current?.pause();
   };
 
-  return { containerRef, ready, failed, playing, duration, toggle, pause };
+  /**
+   * The playhead, read straight off the element. Deliberately not state: a
+   * list of bounces has one of these hooks per row, and a `timeupdate` that
+   * re-rendered each of them four times a second would be paid by rows that
+   * never show the time. A caller that draws the playhead subscribes to the
+   * element itself (`mediaRef`, once `ready`).
+   */
+  const getTime = (): number | null => {
+    const media = mediaRef.current;
+    return media && Number.isFinite(media.currentTime) ? media.currentTime : null;
+  };
+
+  /** Move the playhead. Does not start or stop playback. */
+  const seek = (seconds: number) => {
+    const media = mediaRef.current;
+    if (!media || !ready) return;
+    const max = Number.isFinite(media.duration) ? media.duration : seconds;
+    media.currentTime = Math.min(Math.max(0, seconds), max);
+  };
+
+  return {
+    containerRef,
+    mediaRef,
+    ready,
+    failed,
+    playing,
+    duration,
+    toggle,
+    pause,
+    getTime,
+    seek,
+  };
 }
 
 /** What a row prints in place of a waveform when its file will not play. */

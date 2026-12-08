@@ -8,7 +8,7 @@ import {
   Play,
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
-import { ProgressRing } from "@/components/ui/progress-ring";
+import { TrackEffort } from "@/components/track-effort";
 import { AddNoteDialog } from "@/components/add-note-dialog";
 import { TrackFinishingSteps } from "@/components/track-finishing-steps";
 import {
@@ -17,7 +17,7 @@ import {
   TrackCover,
   type SessionStats,
 } from "@/components/track-card-parts";
-import { progressFromStages, type TrackWithDetails } from "@/lib/types";
+import type { TrackWithDetails } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 /**
@@ -48,7 +48,6 @@ export function MobileTrackCard({
   stale?: boolean;
   className?: string;
 }) {
-  const progress = progressFromStages(track.stages);
   const lastWorked = track.last_worked_at
     ? format(new Date(track.last_worked_at), "MMM d, yyyy")
     : "Never";
@@ -77,12 +76,7 @@ export function MobileTrackCard({
             </h3>
           </Link>
 
-          <ProgressRing
-            value={progress}
-            size={60}
-            stroke={6}
-            labelClassName="text-sm font-bold"
-          />
+          <TrackEffort track={track} className="pt-1" />
         </div>
 
         <MetaRow

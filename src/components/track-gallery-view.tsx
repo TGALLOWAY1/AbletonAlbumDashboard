@@ -3,13 +3,14 @@ import { format } from "date-fns";
 import { MoreVertical, Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { ProgressRing } from "@/components/ui/progress-ring";
+import { TrackEffort } from "@/components/track-effort";
+import { formatHoursRemaining } from "@/lib/estimates";
+import { MILESTONE_LABELS, trackMilestone } from "@/lib/milestones";
 import { CopyPathButton } from "@/components/copy-path-button";
 import { SunoStatusToggle } from "@/components/suno-status-toggle";
 import {
   MetaRow,
   NextAction,
-  ProgressStrip,
   SunoChip,
   TaskBar,
   TrackActionsMenu,
@@ -19,7 +20,6 @@ import {
   type SessionStats,
 } from "@/components/track-card-parts";
 import {
-  progressFromStages,
   trackSunoStatus,
   type TrackWithDetails,
 } from "@/lib/types";
@@ -29,8 +29,8 @@ import { GALLERY_GRID_CLASSES, type ViewSize } from "@/lib/view-mode";
 /**
  * Cover-art-first layout at three densities:
  *  - large  — one track across, artwork beside the full working detail.
- *  - medium — four across, artwork with title, progress, and a focus shortcut.
- *  - small  — a wall of snapshots: artwork, name, progress strip.
+ *  - medium — four across, artwork with title, milestone, and a focus shortcut.
+ *  - small  — a wall of snapshots: artwork and name.
  */
 export function TrackGalleryView({
   tracks,
@@ -74,7 +74,6 @@ function LargeTile({
   stats?: SessionStats;
   stale: boolean;
 }) {
-  const progress = progressFromStages(track.stages);
   const lastWorked = track.last_worked_at
     ? format(new Date(track.last_worked_at), "MMM d, yyyy")
     : "Never";
@@ -125,7 +124,7 @@ function LargeTile({
               )}
               <TrackTagChips tags={track.tags} className="mt-1.5" />
             </div>
-            <ProgressRing value={progress} size={68} />
+            <TrackEffort track={track} />
             <TrackActionsMenu track={track}>
               <Button
                 variant="ghost"
@@ -170,7 +169,6 @@ function LargeTile({
 }
 
 function MediumTile({ track }: { track: TrackWithDetails }) {
-  const progress = progressFromStages(track.stages);
 
   return (
     <Card className="flex flex-col overflow-hidden">
@@ -181,10 +179,7 @@ function MediumTile({ track }: { track: TrackWithDetails }) {
           textClassName="text-3xl"
           sizes="(min-width: 1024px) 25vw, (min-width: 640px) 33vw, 50vw"
         >
-          <span className="absolute right-2 top-2 rounded-full bg-surface/85 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-foreground">
-            {progress}%
-          </span>
-          <ProgressStrip value={progress} />
+          <TrackEffort track={track} layout="chip" className="absolute right-2 top-2" />
         </TrackCover>
       </Link>
 
@@ -251,12 +246,11 @@ function MediumTile({ track }: { track: TrackWithDetails }) {
 }
 
 function SnapshotTile({ track }: { track: TrackWithDetails }) {
-  const progress = progressFromStages(track.stages);
 
   return (
     <Link
       href={`/tracks/${track.id}`}
-      title={`${track.name} — ${progress}% complete`}
+      title={`${track.name} — ${MILESTONE_LABELS[trackMilestone(track)]}, ${formatHoursRemaining(track.hoursRemaining)}`}
       className="group flex flex-col gap-1.5"
     >
       <TrackCover
@@ -265,7 +259,6 @@ function SnapshotTile({ track }: { track: TrackWithDetails }) {
         textClassName="text-lg"
         sizes="(min-width: 1280px) 12vw, (min-width: 768px) 17vw, (min-width: 640px) 25vw, 33vw"
       >
-        <ProgressStrip value={progress} />
       </TrackCover>
       <div className="flex min-w-0 items-center gap-1.5">
         <span className="min-w-0 flex-1 truncate text-xs font-medium leading-tight">

@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
-import { ArrowLeft, Pause, Play, Square } from "lucide-react";
+import { useEffect, useId, useState } from "react";
+import { ArrowLeft, Compass, Pause, Play, RefreshCw, Square, X } from "lucide-react";
 import { BackLink } from "@/components/back-link";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -22,6 +22,20 @@ import {
 } from "@/lib/focus-runner";
 import type { ActionRow, SessionTypeRow, TrackRow } from "@/lib/types";
 import { focusSessionPath } from "@/lib/starter-run";
+import {
+  PlanAlternatives,
+  PlanAssets,
+  PlanDetails,
+  PlanEnergyChips,
+  PlanKindSelect,
+  PlanTimeChips,
+  PlanWhy,
+} from "@/components/planner/plan-parts";
+import { useSessionPlan } from "@/components/planner/use-session-plan";
+import { targetMinutes } from "@/lib/focus-timer";
+import { SESSION_KIND_INFO, SESSION_KIND_PARAM, type SessionKind } from "@/lib/session-kinds";
+import type { PlannerTrack } from "@/lib/session-planner";
+import type { StudioAsset } from "@/lib/studio-assets";
 
 export function FocusRunner({
   track,
@@ -29,16 +43,42 @@ export function FocusRunner({
   sessionTypes,
   tracks,
   trackTodos,
+  plannerTrack = null,
+  studioAssets,
+  initialKind = null,
+  initialMinutes = null,
 }: {
   track: TrackRow | null;
   sessionType?: SessionTypeRow | null;
   sessionTypes?: SessionTypeRow[];
   tracks?: PickableTrack[];
   trackTodos?: ActionRow[];
+  /** What the planner reads off this page's track; null on `/focus/new`. */
+  plannerTrack?: PlannerTrack | null;
+  /** What the studio already has, for "from your studio" beside the plan. */
+  studioAssets?: StudioAsset[];
+  /** `?kind=` — arriving from a quick action opens the page already planned. */
+  initialKind?: SessionKind | null;
+  /** `?minutes=` */
+  initialMinutes?: number | null;
 }) {
   const router = useRouter();
   const ctx = useFocusSession();
   const { toast } = useToast();
+  const kindFieldId = useId();
+
+  // A session on a song opens planned — the kind its milestone calls for, or
+  // the one a quick action arrived with — so it starts with an objective and
+  // an expected output by default. "No plan" puts back the open-ended runner
+  // this page has always been, which is also how a track-less session opens
+  // unless a kind came with it.
+  const [planning, setPlanning] = useState(initialKind != null || plannerTrack != null);
+  const planner = useSessionPlan({
+    track: plannerTrack,
+    initialKind,
+    initialMinutes,
+    assets: studioAssets,
+  });
 
   // The next action is the top of the open task list — an ordering, not a
   // stored flag — so the session goal and the track page always agree about
@@ -120,7 +160,15 @@ export function FocusRunner({
     // Before Start there's no session in the provider to carry the picked
     // type across the navigation, so it rides the same `?type=` query the
     // sidebar's start button already uses — both focus pages read it.
-    const query = pendingSessionTypeId ? `?type=${pendingSessionTypeId}` : "";
+    // A plan in progress rides along the same way, so picking the song for
+    // an "Arrangement" session does not throw the kind away.
+    const params = new URLSearchParams();
+    if (pendingSessionTypeId) params.set("type", pendingSessionTypeId);
+    if (planning) {
+      params.set(SESSION_KIND_PARAM, planner.kind);
+      params.set("minutes", String(planner.minutes));
+    }
+    const query = params.size > 0 ? `?${params}` : "";
     router.replace(`${result.path}${query}`);
   };
 
@@ -168,6 +216,17 @@ export function FocusRunner({
       toast(`${effectiveSessionType.name} sessions require a track.`);
       return;
     }
+    if (planning) {
+      if (planner.blocked) {
+        toast(`${SESSION_KIND_INFO[planner.kind].label} sessions are about one song — pick a track first.`);
+        return;
+      }
+      planner.start({ sessionTypeId: effectiveSessionType?.id ?? null });
+      // An open-ended kind (Create, Build, Perform) runs without a track, so
+      // its session belongs to the track-less runner, not this track's page.
+      if (track && planner.plan.trackId == null) router.replace("/focus/new");
+      return;
+    }
     ctx.start({
       trackId: track?.id ?? null,
       trackName: track?.name ?? effectiveSessionType?.name ?? null,
@@ -182,15 +241,16 @@ export function FocusRunner({
   // sidebar takes 16rem of a desktop window. Under 56rem (`@4xl`) this is the
   // single centred column a phone has always had, untouched: the wrappers
   // added for the wide arrangement are `contents` or hidden there. From 56rem
-  // the column becomes a two-column grid — the work (header and tasks) on the
-  // left, the session (clock, goal, notes, pickers, controls) down a card on
-  // the right — by placing the same elements, not by rendering a second copy.
+  // the column becomes a two-column grid — the work (header, plan and tasks)
+  // on the left, the session (clock, goal, notes, pickers, controls) down a
+  // card on the right — by placing the same elements, not by rendering a
+  // second copy.
   //
   // Document order is unchanged, so Tab and a screen reader still go header,
-  // tasks, goal, notes, pickers, controls, which is also the order on screen.
-  // The clock is the one thing drawn out of order (top of the card) and it is
-  // not focusable. The card is a backdrop in the grid rather than a wrapper,
-  // because its contents come from two parents in the phone column.
+  // plan, tasks, goal, notes, pickers, controls, which is also the order on
+  // screen. The clock is the one thing drawn out of order (top of the card)
+  // and it is not focusable. The card is a backdrop in the grid rather than a
+  // wrapper, because its contents come from two parents in the phone column.
   return (
     <div className="@container">
       <div className="flex min-h-[70vh] flex-col items-center justify-center gap-10 text-center @4xl:mx-auto @4xl:grid @4xl:max-w-7xl @4xl:grid-cols-[minmax(0,1fr)_24rem] @4xl:grid-rows-[auto_auto_auto_auto_auto_1fr] @4xl:items-start @4xl:gap-x-10 @4xl:gap-y-5">
@@ -223,6 +283,114 @@ export function FocusRunner({
                   ? nextTask.description
                   : "No open tasks — add one below to anchor the session."}
               </p>
+            )}
+            {phase === "idle" &&
+              (planning ? (
+                <section
+                  aria-label="Session plan"
+                  className="mx-auto mt-2 flex w-full max-w-md flex-col gap-3 rounded-xl border border-border bg-surface p-4 text-left @4xl:mx-0 @4xl:max-w-none"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="text-sm font-semibold">Session plan</h2>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="-mr-2 h-7 px-2 text-xs text-muted-foreground"
+                      onClick={() => setPlanning(false)}
+                    >
+                      <X className="h-3.5 w-3.5" />
+                      No plan
+                    </Button>
+                  </div>
+                  <PlanTimeChips value={planner.minutes} onChange={planner.setMinutes} />
+                  {plannerTrack && (
+                    <PlanEnergyChips value={planner.energy} onChange={planner.setEnergy} />
+                  )}
+                  <div className="flex items-center gap-2">
+                    <label htmlFor={kindFieldId} className="shrink-0 text-xs text-muted-foreground">
+                      Focus
+                    </label>
+                    <PlanKindSelect id={kindFieldId} value={planner.kind} onChange={planner.setKind} />
+                    {planner.hasAnother && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="h-8 shrink-0 px-2 text-xs pointer-coarse:h-10"
+                        onClick={planner.another}
+                      >
+                        <RefreshCw className="h-3.5 w-3.5" />
+                        Another
+                      </Button>
+                    )}
+                  </div>
+                  <div>
+                    <div className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                      {!planner.plan.grounded
+                        ? "First step"
+                        : planner.recommended
+                          ? "Recommended"
+                          : "Your pick"}
+                    </div>
+                    <p className="mt-0.5 wrap-anywhere text-base font-semibold leading-snug">
+                      {planner.plan.objective}
+                    </p>
+                    <p className="mt-1 wrap-anywhere text-xs text-muted-foreground">
+                      {planner.plan.reason}
+                    </p>
+                    {planner.recommendation && (
+                      <PlanWhy recommendation={planner.recommendation} className="mt-2" />
+                    )}
+                  </div>
+                  <PlanAlternatives
+                    alternatives={planner.alternatives}
+                    currentKind={planner.kind}
+                    onChoose={planner.choose}
+                  />
+                  <PlanDetails plan={planner.plan} />
+                  <PlanAssets suggestions={planner.suggestions} />
+                </section>
+              ) : (
+                <div className="mx-auto mt-1 @4xl:mx-0">
+                  <Button type="button" variant="outline" size="sm" onClick={() => setPlanning(true)}>
+                    <Compass className="h-4 w-4" />
+                    Plan this session
+                  </Button>
+                </div>
+              ))}
+            {phase !== "idle" && pageOwnsSession && ctx.kind && (
+              <section
+                aria-label="Session plan"
+                className="mx-auto mt-2 flex w-full max-w-md flex-col gap-3 rounded-xl border border-border bg-surface p-4 text-left @4xl:mx-0 @4xl:max-w-none"
+              >
+                <h2 className="text-sm font-semibold">
+                  {SESSION_KIND_INFO[ctx.kind].label} session
+                  {ctx.targetMs != null && (
+                    <span className="font-normal text-muted-foreground">
+                      {" "}
+                      · {targetMinutes(ctx.targetMs)} min planned
+                    </span>
+                  )}
+                </h2>
+                <PlanDetails
+                  plan={{
+                    output: SESSION_KIND_INFO[ctx.kind].output,
+                    definitionOfDone: ctx.brief?.definitionOfDone ?? SESSION_KIND_INFO[ctx.kind].doneWhen,
+                    startingAction: ctx.brief?.startingAction ?? "Open the project and begin.",
+                    tasks: (ctx.brief?.items ?? []).map((description, index) => ({
+                      id: `item-${index}`,
+                      description,
+                      stage: null,
+                      estimatedMinutes: null,
+                      sectionId: null,
+                      priority: null,
+                    })),
+                    resources: ctx.brief?.resources ?? [],
+                    rule: SESSION_KIND_INFO[ctx.kind].rule ?? null,
+                  }}
+                />
+              </section>
             )}
             <div className="mx-auto mt-2 w-full max-w-md text-left @4xl:mx-0 @4xl:max-w-none">
               {track ? (
@@ -314,7 +482,7 @@ export function FocusRunner({
           {phase === "idle" && (
             <Button size="lg" onClick={start}>
               <Play className="h-5 w-5" />
-              Start session
+              {planning ? `Start ${planner.plan.minutes}-minute session` : "Start session"}
             </Button>
           )}
           {phase === "running" && (

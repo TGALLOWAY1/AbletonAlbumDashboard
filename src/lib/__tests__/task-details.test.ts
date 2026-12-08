@@ -9,7 +9,10 @@ import {
   taskDetails,
   toStageKey,
 } from "@/lib/task-details";
-import { STAGE_KEYS, STAGE_LABELS } from "@/lib/types";
+import {
+  MILESTONE_KEYS as STAGE_KEYS,
+  MILESTONE_LABELS as STAGE_LABELS,
+} from "@/lib/milestones";
 
 const task = (
   estimated_minutes: number | null,
@@ -45,7 +48,7 @@ describe("formatMinutes", () => {
 describe("stage key validation", () => {
   it("accepts exactly the five production stages", () => {
     STAGE_KEYS.forEach((key) => expect(isStageKey(key)).toBe(true));
-    expect(STAGE_KEYS).toHaveLength(5);
+    expect(STAGE_KEYS).toHaveLength(6);
   });
 
   it("rejects anything else, including the legacy suno category", () => {
@@ -61,6 +64,9 @@ describe("stage key validation", () => {
 
   it("narrows a stored category to a stage or to nothing", () => {
     expect(toStageKey("mixing")).toBe("mixing");
+    // The two stages that were renamed still read as their milestone.
+    expect(toStageKey("idea")).toBe("ideation");
+    expect(toStageKey("mastering")).toBe("finish");
     expect(toStageKey("suno")).toBeNull();
     expect(toStageKey(null)).toBeNull();
     expect(toStageKey(undefined)).toBeNull();

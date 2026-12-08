@@ -35,6 +35,7 @@ import {
   type AnalyticsTaskCompletion,
 } from "@/lib/analytics";
 import { startOfWeekMonday } from "@/lib/dates";
+import { countOutcomes, type OutcomeEvent } from "@/lib/outcomes";
 import type { Goal, GoalMetric, GoalPeriod } from "@/lib/dashboard/widgets";
 import { formatDuration } from "@/lib/utils";
 
@@ -115,6 +116,16 @@ export function goalLabel(goal: Goal): string {
       return `${plural(goal.target, "task", "tasks")} done ${when}`;
     case "days":
       return `${plural(goal.target, "day", "days")} worked ${when}`;
+    case "songs_finished":
+      return `${plural(goal.target, "song", "songs")} finished ${when}`;
+    case "goals_reached":
+      return `${plural(goal.target, "session goal", "session goals")} reached ${when}`;
+    case "sections":
+      return `${plural(goal.target, "section", "sections")} established ${when}`;
+    case "bounces":
+      return `${plural(goal.target, "bounce", "bounces")} exported ${when}`;
+    case "listens":
+      return `${plural(goal.target, "listening pass", "listening passes")} ${when}`;
   }
 }
 
@@ -129,17 +140,31 @@ export function measureGoalMetric(
   {
     sessions,
     tasks,
+    outcomes = [],
     start,
     now,
   }: {
     sessions: AnalyticsSession[];
     tasks: AnalyticsTaskCompletion[];
+    /** Goals reached, sections established, bounces — see `outcomes.ts`. */
+    outcomes?: readonly OutcomeEvent[];
     start: Date;
     now: Date;
   },
 ): number {
-  if (metric === "tasks") {
-    return getTasksCompletedBetween(tasks, start, now).length;
+  switch (metric) {
+    case "tasks":
+      return getTasksCompletedBetween(tasks, start, now).length;
+    case "songs_finished":
+      return countOutcomes(outcomes, "finished", start, now);
+    case "goals_reached":
+      return countOutcomes(outcomes, "goal", start, now);
+    case "sections":
+      return countOutcomes(outcomes, "section", start, now);
+    case "bounces":
+      return countOutcomes(outcomes, "bounce", start, now);
+    case "listens":
+      return countOutcomes(outcomes, "listen", start, now);
   }
   const inWindow = getSessionsBetween(sessions, start, now);
   switch (metric) {
@@ -157,17 +182,20 @@ export function goalProgress({
   goal,
   sessions,
   tasks,
+  outcomes,
   now = new Date(),
 }: {
   goal: Goal;
   sessions: AnalyticsSession[];
   tasks: AnalyticsTaskCompletion[];
+  outcomes?: readonly OutcomeEvent[];
   now?: Date;
 }): GoalProgress {
   const window = goalWindow(goal.period, now);
   const value = measureGoalMetric(goal.metric, {
     sessions,
     tasks,
+    outcomes,
     start: window.start,
     now,
   });
@@ -196,14 +224,16 @@ export function goalsProgress({
   goals,
   sessions,
   tasks,
+  outcomes,
   now = new Date(),
 }: {
   goals: readonly Goal[];
   sessions: AnalyticsSession[];
   tasks: AnalyticsTaskCompletion[];
+  outcomes?: readonly OutcomeEvent[];
   now?: Date;
 }): GoalProgress[] {
-  return goals.map((goal) => goalProgress({ goal, sessions, tasks, now }));
+  return goals.map((goal) => goalProgress({ goal, sessions, tasks, outcomes, now }));
 }
 
 /** "3 days left" / "last day" — how long the goal's window still runs. */

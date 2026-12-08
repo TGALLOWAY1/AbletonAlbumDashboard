@@ -94,14 +94,23 @@ export function emptyLayout(): DashboardLayout {
 }
 
 /**
- * The layout a new dashboard opens on — the arrangement in the design
- * reference, on the 12-column grid.
+ * The layout a new dashboard opens on, on the 12-column grid. It reads top
+ * to bottom as the questions you sit down with: which song and what next
+ * (Current Track, the production shortcuts, the session planner), what it
+ * needs at its milestone and what is left on it and on the other four (the
+ * stage workspace, its tasks, the pipeline), then which of the five have been
+ * listened to today, where the last sessions left off and what the week
+ * produced.
  *
- * `order` is set explicitly rather than left to follow the grid, because the
- * best first screen on a phone is not the desktop read top-to-bottom: there,
- * the shortcuts, the shortlist and the task list come first — what the home
- * page has always led with on a phone — and the featured track and the charts
- * follow.
+ * Not every widget is in it. Recent Sessions, This Week and the standalone
+ * Focus Timer are still in the gallery — the planner card turns into the
+ * timer while a session runs, so the default does not keep an idle one
+ * beside it. The default leads with what helps finish a song rather than
+ * with every way of counting the work.
+ *
+ * `order` is set explicitly rather than left to follow the grid: on a phone
+ * the song and its next step come first, then the shortcuts and the tasks,
+ * and the charts go last.
  */
 export function defaultLayout(): DashboardLayout {
   const item = (
@@ -111,6 +120,7 @@ export function defaultLayout(): DashboardLayout {
     y: number,
     w: number,
     h: number,
+    config?: Record<string, unknown>,
   ): LayoutItem => ({
     id,
     type,
@@ -118,35 +128,42 @@ export function defaultLayout(): DashboardLayout {
     y,
     w,
     h,
-    config: readWidgetConfig(type, undefined),
+    config: readWidgetConfig(type, config),
   });
 
   return {
     version: LAYOUT_VERSION,
     items: [
-      item("current-track", "current-track", 0, 0, 5, 3),
-      item("quick-actions", "quick-actions", 5, 0, 3, 3),
-      item("work-heatmap", "work-heatmap", 8, 0, 4, 3),
-      item("pinned-tracks", "pinned-tracks", 0, 3, 3, 4),
-      item("tasks", "tasks", 3, 3, 3, 4),
-      item("focus-timer", "focus-timer", 6, 3, 3, 4),
-      item("progress-overview", "progress-overview", 9, 3, 3, 4),
-      item("recent-sessions", "recent-sessions", 0, 7, 5, 3),
-      item("weekly-activity", "weekly-activity", 5, 7, 3, 3),
-      item("goals", "goals", 8, 7, 4, 3),
-      item("suno-queue", "suno-queue", 0, 10, 6, 2),
+      // Top: the song, the ways into working on it, and the next session.
+      item("current-track", "current-track", 0, 0, 6, 4),
+      item("quick-actions", "quick-actions", 6, 0, 3, 4),
+      item("session-planner", "session-planner", 9, 0, 3, 4),
+      // Middle: what its milestone needs, what is left on it, the other four.
+      item("stage-workspace", "stage-workspace", 0, 4, 4, 4),
+      item("tasks", "tasks", 4, 4, 4, 4, { trackId: null, source: "selected" }),
+      item("pinned-tracks", "pinned-tracks", 8, 4, 4, 4),
+      // Then: which songs have been heard today, where the last sessions
+      // left off, and what the week produced.
+      item("listening", "listening", 0, 8, 4, 3),
+      item("handoffs", "handoffs", 4, 8, 4, 3),
+      item("goals", "goals", 8, 8, 4, 3),
+      // Bottom: the counting.
+      item("work-heatmap", "work-heatmap", 0, 11, 6, 3),
+      item("progress-overview", "progress-overview", 6, 11, 6, 3),
+      item("suno-queue", "suno-queue", 0, 14, 6, 2),
     ],
     order: [
-      "quick-actions",
-      "pinned-tracks",
-      "tasks",
       "current-track",
-      "focus-timer",
-      "work-heatmap",
-      "progress-overview",
-      "weekly-activity",
-      "recent-sessions",
+      "quick-actions",
+      "session-planner",
+      "tasks",
+      "listening",
+      "stage-workspace",
+      "pinned-tracks",
+      "handoffs",
       "goals",
+      "progress-overview",
+      "work-heatmap",
       "suno-queue",
     ],
   };

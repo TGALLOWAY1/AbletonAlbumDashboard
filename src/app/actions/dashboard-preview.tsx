@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { WidgetHost } from "@/components/dashboard/widget-host";
+import { readSelectedTrackParam } from "@/lib/dashboard/selection";
 import { resolveWidgetType } from "@/lib/dashboard/widgets";
 
 /**
@@ -25,6 +26,8 @@ export async function renderWidgetPreview(input: {
   type: string;
   config: unknown;
   instanceId: string;
+  /** The page's `?track=`, so a preview is about the same song as its neighbours. */
+  selectedTrackId?: string | null;
 }): Promise<ReactNode> {
   const type = resolveWidgetType(input.type);
   if (!type) return null;
@@ -33,6 +36,7 @@ export async function renderWidgetPreview(input: {
       type={type}
       config={input.config}
       instanceId={String(input.instanceId).slice(0, 64)}
+      selectedTrackId={readSelectedTrackParam(input.selectedTrackId ?? undefined)}
     />
   );
 }

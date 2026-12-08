@@ -93,10 +93,20 @@ describe("the widget registry", () => {
 });
 
 describe("defaultLayout", () => {
-  it("is drawable and uses every widget once", () => {
+  it("is drawable and uses no widget twice", () => {
     const layout = defaultLayout();
     expectDrawable(layout);
-    expect(layout.items.map((i) => i.type).sort()).toEqual([...WIDGET_TYPES].sort());
+    const types = layout.items.map((i) => i.type);
+    expect(new Set(types).size).toBe(types.length);
+    types.forEach((type) => expect(WIDGET_TYPES).toContain(type));
+  });
+
+  it("opens on the song, with its tasks following the selected track", () => {
+    const layout = defaultLayout();
+    expect(layout.items[0]).toMatchObject({ type: "current-track", x: 0, y: 0 });
+    expect(layout.items.find((i) => i.type === "tasks")?.config).toMatchObject({
+      source: "selected",
+    });
   });
 
   it("survives a round trip through storage unchanged", () => {
@@ -106,12 +116,40 @@ describe("defaultLayout", () => {
     expect(sameLayout(reread, layout)).toBe(true);
   });
 
-  it("leads with the shortcuts, the shortlist and the tasks on a phone", () => {
-    expect(defaultLayout().order?.slice(0, 3)).toEqual([
+  it("leads with the song, the shortcuts, the planner and its tasks on a phone", () => {
+    expect(defaultLayout().order?.slice(0, 4)).toEqual([
+      "current-track",
       "quick-actions",
-      "pinned-tracks",
+      "session-planner",
       "tasks",
     ]);
+  });
+
+  it("plans sessions in place of a standing timer", () => {
+    const types = defaultLayout().items.map((i) => i.type);
+    expect(types).toContain("session-planner");
+    expect(types).toContain("stage-workspace");
+    // Still in the gallery; the planner card becomes the timer while one runs.
+    expect(types).not.toContain("focus-timer");
+  });
+
+  it("keeps a quick-actions setting saved before the production shortcuts", () => {
+    const old = { actions: ["start-session", "log-session", "add-track", "add-task"] };
+    expect(readWidgetConfig("quick-actions", old)).toEqual(old);
+    // More than six favorites is not a setting the widget can draw.
+    expect(
+      readWidgetConfig("quick-actions", {
+        actions: [
+          "sound-design",
+          "arrangement",
+          "listen",
+          "refinement",
+          "map-reference",
+          "session-starter",
+          "add-task",
+        ],
+      }),
+    ).toEqual(WIDGETS["quick-actions"].defaultConfig);
   });
 
   it("names every widget in its phone order", () => {
@@ -227,7 +265,7 @@ describe("editing a layout", () => {
       w: WIDGET_SIZES.medium.w,
       h: WIDGET_SIZES.medium.h,
     });
-    expect(added?.config).toEqual({ trackId: null });
+    expect(added?.config).toEqual({ trackId: null, source: "chosen" });
     expect(layout.items).toHaveLength(base.items.length + 1);
     expectDrawable(layout);
   });
@@ -240,8 +278,8 @@ describe("editing a layout", () => {
   });
 
   it("refuses a second copy of a one-only widget", () => {
-    expect(canAddWidget(base, "focus-timer")).toBe(false);
-    const { layout, id } = addWidget(base, "focus-timer");
+    expect(canAddWidget(base, "session-planner")).toBe(false);
+    const { layout, id } = addWidget(base, "session-planner");
     expect(id).toBeNull();
     expect(layout).toBe(base);
   });
@@ -275,14 +313,14 @@ describe("editing a layout", () => {
   });
 
   it("validates settings on the way in", () => {
-    const good = setWidgetConfig(base, "focus-timer", { minutes: 45 });
-    expect(good.items.find((i) => i.id === "focus-timer")?.config).toEqual({ minutes: 45 });
-    const bad = setWidgetConfig(base, "focus-timer", { minutes: -1 });
-    expect(bad.items.find((i) => i.id === "focus-timer")?.config).toEqual({ minutes: 25 });
+    const good = setWidgetConfig(base, "progress-overview", { range: "7d" });
+    expect(good.items.find((i) => i.id === "progress-overview")?.config).toEqual({ range: "7d" });
+    const bad = setWidgetConfig(base, "progress-overview", { range: "forever" });
+    expect(bad.items.find((i) => i.id === "progress-overview")?.config).toEqual({ range: "30d" });
   });
 
   it("snaps to a preset, sliding left when the preset would not fit", () => {
-    // progress-overview sits in the last three columns; Wide is six.
+    // progress-overview sits in the last four columns; Wide is six.
     const layout = setWidgetSize(base, "progress-overview", "wide");
     const item = layout.items.find((i) => i.id === "progress-overview");
     expect(item).toMatchObject({ w: 6, h: 3, x: 6 });

@@ -26,21 +26,29 @@ export function WidgetHost({
   type,
   config,
   instanceId,
+  selectedTrackId = null,
 }: {
   type: WidgetType;
   config: unknown;
   instanceId: string;
+  /** The dashboard's selected track (`?track=`); see `WidgetProps`. */
+  selectedTrackId?: string | null;
 }) {
   const definition = widgetDefinition(type);
   const Renderer = WIDGET_RENDERERS[type] as (props: {
     config: Record<string, unknown>;
     instanceId: string;
+    selectedTrackId: string | null;
   }) => React.ReactNode | Promise<React.ReactNode>;
 
   return (
     <WidgetErrorBoundary name={definition.name}>
       <Suspense fallback={<WidgetSkeleton name={definition.name} />}>
-        <Renderer config={readWidgetConfig(type, config)} instanceId={instanceId} />
+        <Renderer
+          config={readWidgetConfig(type, config)}
+          instanceId={instanceId}
+          selectedTrackId={selectedTrackId}
+        />
       </Suspense>
     </WidgetErrorBoundary>
   );

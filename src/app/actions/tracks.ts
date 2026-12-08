@@ -191,22 +191,36 @@ export async function setTrackStatus(id: string, status: string) {
   const patch = leavesShortlist
     ? { status: next, pinned_at: null, pin_order: null }
     : { status: next };
+  // When the song was finished (migration 0043): stamped on the way in and
+  // cleared on the way out, so a song reopened and finished again counts in
+  // the week it was actually finished.
+  const finishedAt = next === "completed" ? new Date().toISOString() : null;
 
   const { error } = await supabase
     .from("tracks")
-    .update(patch)
+    .update({ ...patch, finished_at: finishedAt })
     .eq("owner_id", OWNER_ID)
     .eq("id", id);
 
-  // A database without 0027 has no pin columns to clear — the status change
-  // is the part that matters, so retry without them rather than blocking it.
-  if (error && leavesShortlist && isMissingColumn(error)) {
+  // A database without 0043 has no `finished_at`, and one without 0027 no
+  // pin columns to clear — the status change is the part that matters, so
+  // retry with less rather than blocking it.
+  if (error && isMissingColumn(error)) {
     const retry = await supabase
       .from("tracks")
-      .update({ status: next })
+      .update(patch)
       .eq("owner_id", OWNER_ID)
       .eq("id", id);
-    if (retry.error) throw retry.error;
+    if (retry.error && leavesShortlist && isMissingColumn(retry.error)) {
+      const bare = await supabase
+        .from("tracks")
+        .update({ status: next })
+        .eq("owner_id", OWNER_ID)
+        .eq("id", id);
+      if (bare.error) throw bare.error;
+    } else if (retry.error) {
+      throw retry.error;
+    }
   } else if (error) {
     throw error;
   }
