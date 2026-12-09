@@ -1,8 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Check, Clock3, ListChecks, Video } from "lucide-react";
 import { completeStarterSession } from "@/app/actions/sessions";
 import { useFocusSession } from "@/components/focus-session-provider";
@@ -13,6 +12,8 @@ import { Input } from "@/components/ui/input";
 import { CONTENT_STATUS_LABELS, type ContentStatus } from "@/lib/session-starters";
 import { formatSessionTime } from "@/lib/starter-run";
 import { useToast } from "@/components/toast";
+import { BackLink } from "@/components/back-link";
+import { leaveFor } from "@/lib/nav-stack";
 
 export function StarterSessionWrapUp({ onLeave }: {
   /** Called just before the session is reset on the way out, so the log page
@@ -21,6 +22,7 @@ export function StarterSessionWrapUp({ onLeave }: {
 } = {}) {
   const ctx = useFocusSession();
   const router = useRouter();
+  const pathname = usePathname() ?? "/focus/log";
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState("");
   const { toast } = useToast();
@@ -47,22 +49,21 @@ export function StarterSessionWrapUp({ onLeave }: {
       toast("Session logged. A little progress, saved.");
       onLeave?.();
       ctx.reset();
-      router.push("/session-starters");
-      router.refresh();
+      leaveFor(router, pathname, "/session-starters");
       } catch {
         setError("Could not save your session. Check your connection and try again; your work is still in this tab.");
       }
     });
   };
 
-  const leave = (path: string) => { onLeave?.(); ctx.reset(); router.push(path); router.refresh(); };
+  const leave = (path: string) => { onLeave?.(); ctx.reset(); leaveFor(router, pathname, path); };
 
   // One column under 56rem of page width. From there the record of the run
   // (time, steps) sits beside what you write about it and Save. Nested
   // `space-y-5` blocks rather than `contents` wrappers, because a `contents`
   // box takes no margin: the narrow column keeps exactly its old spacing.
   return <div className="@container"><div className="mx-auto max-w-2xl space-y-5 pb-8 @4xl:max-w-6xl">
-    <Link href="/focus/starter" className="text-sm text-muted-foreground hover:text-primary">← Back to session</Link>
+    <BackLink fallback="/focus/starter" label="Back to session" className="-ml-2 text-muted-foreground" />
     <header className="pt-2"><p className="mb-2 text-xs font-semibold uppercase tracking-[0.18em] text-primary">Make it count</p><h1 className="text-3xl font-semibold tracking-tight">A moment to wrap up.</h1><p className="mt-2 text-sm text-muted-foreground">{run.template.name}{ctx.trackName ? ` · ${ctx.trackName}` : ""}. Keep what worked and leave yourself a way back in.</p></header>
     <div className="space-y-5 @4xl:grid @4xl:grid-cols-2 @4xl:items-start @4xl:gap-5 @4xl:space-y-0">
       <div className="space-y-5">

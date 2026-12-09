@@ -109,6 +109,10 @@ export default async function MobileTrackPage({
               role="tab"
               aria-selected={active}
               scroll={false}
+              // Switching panes is a change of view, not a step deeper: it
+              // replaces the history entry, so Back leaves the track rather
+              // than walking back through every tab that was looked at.
+              replace
               className={cn(
                 "flex h-11 flex-1 items-center justify-center gap-1.5 rounded-lg text-sm font-medium transition-colors",
                 active

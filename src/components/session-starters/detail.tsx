@@ -2,9 +2,10 @@
 
 import { useState, useTransition } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { Archive, ArrowLeft, Check, ChevronLeft, ChevronRight, Clock3, Copy, Heart, Layers3, Link2, ListChecks, Pencil, SlidersHorizontal, Target } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
+import { Archive, Check, ChevronLeft, ChevronRight, Clock3, Copy, Heart, Layers3, Link2, ListChecks, Pencil, SlidersHorizontal, Target } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { BackLink } from "@/components/back-link";
 import { Card } from "@/components/ui/card";
 import { TrackPicker, type PickableTrack } from "@/components/track-picker";
 import { useToast } from "@/components/toast";
@@ -12,6 +13,7 @@ import { duplicateSessionStarter, saveSessionStarter, toggleStarterFavorite } fr
 import { STARTER_CATEGORY_LABELS, STARTER_DURATIONS, type SessionStarter, type StarterDuration } from "@/lib/session-starters";
 import { cn } from "@/lib/utils";
 import { stepTimeBudget } from "@/lib/starter-run";
+import { readNavStack, replaceTop, writeNavStack } from "@/lib/nav-stack";
 import { StarterEditor } from "./editor";
 import { VisualManager } from "./visual-manager";
 import { InspirationPanel } from "./inspiration-panel";
@@ -26,6 +28,11 @@ export function SessionStarterDetail({ starter: initial, available, tracks = [],
   const [pending, startTransition] = useTransition();
   const { toast } = useToast();
   const router = useRouter();
+  const pathname = usePathname() ?? `/session-starters/${initial.id}`;
+  // Previous/next is leafing through one shelf, not going a level deeper:
+  // each step replaces the history entry, so Back (in-app or the phone's)
+  // returns to the gallery instead of through every starter looked at.
+  const sideways = (href: string) => () => writeNavStack(replaceTop(readNavStack(), pathname, href));
   const position = neighbors.findIndex((s) => s.id === starter.id);
   const previous = position > 0 ? neighbors[position - 1] : null;
   const next = position >= 0 && position < neighbors.length - 1 ? neighbors[position + 1] : null;
@@ -56,10 +63,10 @@ export function SessionStarterDetail({ starter: initial, available, tracks = [],
   });
   return (
     <div className="mx-auto flex w-full max-w-[1600px] flex-col gap-5 pb-28 sm:pb-10">
-      <Link href="/session-starters" className="inline-flex w-fit items-center gap-2 text-xs font-medium text-muted-foreground hover:text-primary"><ArrowLeft className="h-4 w-4" />Session Starters</Link>
+      <BackLink fallback="/session-starters" label="Session Starters" className="-ml-2 w-fit text-muted-foreground" />
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex min-w-0 items-start gap-3"><span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><Layers3 className="h-6 w-6" strokeWidth={1.5} /></span><div><p className="mb-1 text-[10px] font-semibold uppercase tracking-[.15em] text-primary">{STARTER_CATEGORY_LABELS[starter.category]} · {starter.archived ? "Archived starter" : "Your next creative session"}</p><h1 className="max-w-3xl text-2xl font-semibold leading-tight tracking-tight lg:text-3xl">{starter.name}</h1><p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">{starter.description}</p></div></div>
-        <div className="flex items-center gap-1.5"><Button variant="outline" size="icon" onClick={favorite} disabled={!available || pending} aria-label={starter.isFavorite ? "Unfavorite starter" : "Favorite starter"} aria-pressed={starter.isFavorite}><Heart className="h-4 w-4" fill={starter.isFavorite ? "currentColor" : "none"} /></Button><Button variant="outline" onClick={() => setEditing(true)} disabled={!available || pending}><Pencil className="h-3.5 w-3.5" />Edit</Button><div className="ml-2 flex gap-1"><Button asChild variant="outline" size="icon" disabled={!previous}>{previous ? <Link href={`/session-starters/${previous.id}`} aria-label={`Previous starter: ${previous.name}`}><ChevronLeft className="h-4 w-4" /></Link> : <span aria-hidden><ChevronLeft className="h-4 w-4" /></span>}</Button><Button asChild variant="outline" size="icon" disabled={!next}>{next ? <Link href={`/session-starters/${next.id}`} aria-label={`Next starter: ${next.name}`}><ChevronRight className="h-4 w-4" /></Link> : <span aria-hidden><ChevronRight className="h-4 w-4" /></span>}</Button></div></div>
+        <div className="flex items-center gap-1.5"><Button variant="outline" size="icon" onClick={favorite} disabled={!available || pending} aria-label={starter.isFavorite ? "Unfavorite starter" : "Favorite starter"} aria-pressed={starter.isFavorite}><Heart className="h-4 w-4" fill={starter.isFavorite ? "currentColor" : "none"} /></Button><Button variant="outline" onClick={() => setEditing(true)} disabled={!available || pending}><Pencil className="h-3.5 w-3.5" />Edit</Button><div className="ml-2 flex gap-1"><Button asChild variant="outline" size="icon" disabled={!previous}>{previous ? <Link href={`/session-starters/${previous.id}`} replace onClick={sideways(`/session-starters/${previous.id}`)} aria-label={`Previous starter: ${previous.name}`}><ChevronLeft className="h-4 w-4" /></Link> : <span aria-hidden><ChevronLeft className="h-4 w-4" /></span>}</Button><Button asChild variant="outline" size="icon" disabled={!next}>{next ? <Link href={`/session-starters/${next.id}`} replace onClick={sideways(`/session-starters/${next.id}`)} aria-label={`Next starter: ${next.name}`}><ChevronRight className="h-4 w-4" /></Link> : <span aria-hidden><ChevronRight className="h-4 w-4" /></span>}</Button></div></div>
       </header>
       {!available && <p role="status" className="rounded-lg border border-warning/25 bg-warning/5 p-3 text-sm text-muted-foreground">Starter preview · saving and launching will be available when storage is ready.</p>}
       {starter.archived && <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-surface p-3 text-sm text-muted-foreground"><span>This starter is archived. Restore it to start a new session.</span><Button variant="outline" size="sm" onClick={archive} disabled={pending || !available}>Restore starter</Button></div>}

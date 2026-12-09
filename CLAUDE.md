@@ -905,6 +905,20 @@ exception).
   now" rather than confident zeros. The fetchers they call keep throwing — on
   their own pages a failed read *should* reach that page's boundary.
   `layout-chrome-reads.test.ts` asserts the catch.
+- **A control that says Back goes back.** It is a `BackLink`
+  (`src/components/back-link.tsx`), never a `<Link>` to the parent page: a
+  link *pushes* the parent, and the parent's own Back then returns to the
+  page you just left — "Back to track" on the focus runner and the track's
+  Back arrow used to send each other round for ever. The installed app is
+  `display: standalone`, so on an iPhone there is no browser Back to escape
+  with. Two more ways history grew loops, both now closed: a change of view
+  rather than of place (the mobile track's pane tabs, a starter's
+  previous/next) *replaces* the entry (`replace` on the link, plus
+  `replaceTop`/`replaceRoute` so the nav stack agrees); and a page that is
+  finished with (a stopped timer, a logged session) is replaced or unwound
+  (`replaceRoute`, `leaveFor` in `src/lib/nav-stack.ts`), never pushed over.
+  `NavigationTracker` treats a `popstate` as a step through history
+  (`settlePop`), so the phone's own back gesture keeps the stack honest.
 - Server actions that mutate track-level data must call `revalidateTrackSurfaces(trackId)` from `src/lib/revalidate-track.ts`, which revalidates **both** route shapes plus the dashboard/focus/session surfaces. Do not hand-roll `revalidatePath` lists.
 - User-facing errors in client components go through `useToast()` (`src/components/toast.tsx`, provider mounted in the root layout) — never `window.alert()`. Toasts sit above dialogs (`z-[100]`): most validation errors are raised from inside one, and under the dialog's backdrop the action just looked like it did nothing. Write the message for the person — a schema's messages are user copy (see the widget registry), never a raw Zod string.
 - Optimistic UI uses React 19's `useOptimistic` (see `TrackTodoList`).

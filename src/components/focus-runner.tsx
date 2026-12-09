@@ -1,9 +1,8 @@
 "use client";
 
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useId, useState } from "react";
-import { ArrowLeft, Compass, Pause, Play, RefreshCw, Square, X } from "lucide-react";
+import { Compass, Pause, Play, RefreshCw, Square, X } from "lucide-react";
 import { BackLink } from "@/components/back-link";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -22,6 +21,7 @@ import {
 } from "@/lib/focus-runner";
 import type { ActionRow, SessionTypeRow, TrackRow } from "@/lib/types";
 import { focusSessionPath } from "@/lib/starter-run";
+import { replaceRoute } from "@/lib/nav-stack";
 import {
   PlanAlternatives,
   PlanAssets,
@@ -63,6 +63,7 @@ export function FocusRunner({
   initialMinutes?: number | null;
 }) {
   const router = useRouter();
+  const pathname = usePathname() ?? "";
   const ctx = useFocusSession();
   const { toast } = useToast();
   const kindFieldId = useId();
@@ -95,11 +96,16 @@ export function FocusRunner({
   // The moment this page's session stops, send the user to the full-screen
   // production-logging page. The FocusSessionProvider lives in the root layout,
   // so its state survives this client navigation.
+  //
+  // It *replaces* this page: a stopped session cannot be resumed, so the timer
+  // has nothing left to offer, and leaving it in history made Back on the log
+  // page land here — where this effect sent the user straight back to the
+  // log. Back from the log now goes to wherever the session was started.
   useEffect(() => {
     if (pageOwnsSession && ctx.phase === "stopped") {
-      router.push("/focus/log");
+      replaceRoute(router, pathname, "/focus/log");
     }
-  }, [pageOwnsSession, ctx.phase, router]);
+  }, [pageOwnsSession, ctx.phase, router, pathname]);
 
   // Before Start, the session type picker is local state seeded from the
   // `?type=` the sidebar's start button may have arrived with. Once a
@@ -154,7 +160,7 @@ export function FocusRunner({
     if (pageOwnsSession && ctx.phase !== "idle") {
       const nextTrack = nextId ? (tracks?.find((t) => t.id === nextId) ?? null) : null;
       ctx.setTrack(nextId, nextTrack?.name ?? null);
-      router.replace(result.path);
+      replaceRoute(router, pathname, result.path);
       return;
     }
     // Before Start there's no session in the provider to carry the picked
@@ -169,7 +175,7 @@ export function FocusRunner({
       params.set("minutes", String(planner.minutes));
     }
     const query = params.size > 0 ? `?${params}` : "";
-    router.replace(`${result.path}${query}`);
+    replaceRoute(router, pathname, `${result.path}${query}`);
   };
 
   const handleSessionTypeChange = (nextId: string | null) => {
@@ -224,7 +230,7 @@ export function FocusRunner({
       planner.start({ sessionTypeId: effectiveSessionType?.id ?? null });
       // An open-ended kind (Create, Build, Perform) runs without a track, so
       // its session belongs to the track-less runner, not this track's page.
-      if (track && planner.plan.trackId == null) router.replace("/focus/new");
+      if (track && planner.plan.trackId == null) replaceRoute(router, pathname, "/focus/new");
       return;
     }
     ctx.start({
@@ -259,13 +265,11 @@ export function FocusRunner({
           className="hidden rounded-lg border border-border bg-surface shadow-sm @4xl:col-start-2 @4xl:row-start-2 @4xl:row-end-6 @4xl:block @4xl:self-stretch"
         />
         <div className="flex w-full justify-start @4xl:col-span-2 @4xl:row-start-1">
+          {/* A real step back, not a link to the track: pushing the track
+              again made the track's own Back arrow return here, and this one
+              return there, for ever. */}
           {track ? (
-            <Button asChild variant="ghost" size="sm">
-              <Link href={`/tracks/${track.id}`}>
-                <ArrowLeft className="h-4 w-4" />
-                Back to track
-              </Link>
-            </Button>
+            <BackLink fallback={`/tracks/${track.id}`} label="Back to track" />
           ) : (
             <BackLink fallback="/" label="Back to Home" />
           )}
@@ -510,7 +514,7 @@ export function FocusRunner({
             </>
           )}
           {phase === "stopped" && (
-            <Button size="lg" onClick={() => router.push("/focus/log")}>
+            <Button size="lg" onClick={() => replaceRoute(router, pathname, "/focus/log")}>
               <Square className="h-5 w-5" />
               Log session
             </Button>

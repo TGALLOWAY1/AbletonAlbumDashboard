@@ -14,7 +14,12 @@ export function FloatingFocusBar() {
   const ctx = useFocusSession();
 
   const active = ctx.phase === "running" || ctx.phase === "paused";
-  if (!active) return null;
+  // A stopped session that has not been logged yet — Back on the log page
+  // leaves it that way — stays in view with a way to log it, rather than
+  // waiting invisibly until the next focus session trips over it. The focus
+  // pages carry their own controls for it.
+  const unlogged = ctx.phase === "stopped" && !pathname.startsWith("/focus");
+  if (!active && !unlogged) return null;
 
   const focusPath = focusSessionPath(ctx);
   if (pathname === focusPath) return null;
@@ -49,13 +54,13 @@ export function FloatingFocusBar() {
             : "bottom-24 md:bottom-4",
       )}
       role="status"
-      aria-label="Focus session running"
+      aria-label={unlogged ? "Focus session waiting to be logged" : "Focus session running"}
     >
       <div className="flex items-center gap-2 rounded-full border border-border bg-surface px-3 py-2 shadow-lg">
         <Link
           href={focusPath}
           className="flex min-w-0 items-center gap-2 pr-1"
-          aria-label="Return to focus session"
+          aria-label={unlogged ? "Log your stopped session" : "Return to focus session"}
         >
           <span className="relative flex h-2 w-2 shrink-0">
             {ctx.phase === "running" && (
@@ -71,7 +76,11 @@ export function FloatingFocusBar() {
           </span>
         </Link>
 
-        {ctx.phase === "running" ? (
+        {unlogged ? (
+          <Button asChild size="sm" className="h-8 rounded-full">
+            <Link href={focusPath}>Log</Link>
+          </Button>
+        ) : ctx.phase === "running" ? (
           <Button
             type="button"
             size="icon"
@@ -95,24 +104,28 @@ export function FloatingFocusBar() {
           </Button>
         )}
 
-        <Button
-          type="button"
-          size="icon"
-          variant="ghost"
-          aria-label="Stop session and log"
-          onClick={handleStop}
-          className="h-8 w-8"
-        >
-          <Square className="h-4 w-4" />
-        </Button>
+        {!unlogged && (
+          <>
+            <Button
+              type="button"
+              size="icon"
+              variant="ghost"
+              aria-label="Stop session and log"
+              onClick={handleStop}
+              className="h-8 w-8"
+            >
+              <Square className="h-4 w-4" />
+            </Button>
 
-        <Link
-          href={focusPath}
-          aria-label="Return to focus session"
-          className="flex h-8 w-8 items-center justify-center text-muted-foreground hover:text-foreground"
-        >
-          <ChevronRight className="h-4 w-4" />
-        </Link>
+            <Link
+              href={focusPath}
+              aria-label="Return to focus session"
+              className="flex h-8 w-8 items-center justify-center text-muted-foreground hover:text-foreground"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </Link>
+          </>
+        )}
       </div>
     </div>
   );
