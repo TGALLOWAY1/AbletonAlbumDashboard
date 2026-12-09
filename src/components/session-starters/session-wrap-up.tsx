@@ -1,8 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Check, Clock3, ListChecks, Video } from "lucide-react";
 import { completeStarterSession } from "@/app/actions/sessions";
 import { useFocusSession } from "@/components/focus-session-provider";
@@ -13,6 +12,8 @@ import { Input } from "@/components/ui/input";
 import { CONTENT_STATUS_LABELS, type ContentStatus } from "@/lib/session-starters";
 import { formatSessionTime } from "@/lib/starter-run";
 import { useToast } from "@/components/toast";
+import { BackLink } from "@/components/back-link";
+import { leaveFor } from "@/lib/nav-stack";
 
 export function StarterSessionWrapUp({ onLeave }: {
   /** Called just before the session is reset on the way out, so the log page
@@ -21,6 +22,7 @@ export function StarterSessionWrapUp({ onLeave }: {
 } = {}) {
   const ctx = useFocusSession();
   const router = useRouter();
+  const pathname = usePathname() ?? "/focus/log";
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState("");
   const { toast } = useToast();
@@ -47,18 +49,17 @@ export function StarterSessionWrapUp({ onLeave }: {
       toast("Session logged. A little progress, saved.");
       onLeave?.();
       ctx.reset();
-      router.push("/session-starters");
-      router.refresh();
+      leaveFor(router, pathname, "/session-starters");
       } catch {
         setError("Could not save your session. Check your connection and try again; your work is still in this tab.");
       }
     });
   };
 
-  const leave = (path: string) => { onLeave?.(); ctx.reset(); router.push(path); router.refresh(); };
+  const leave = (path: string) => { onLeave?.(); ctx.reset(); leaveFor(router, pathname, path); };
 
   return <div className="mx-auto max-w-2xl space-y-5 pb-8">
-    <Link href="/focus/starter" className="text-sm text-muted-foreground hover:text-primary">← Back to session</Link>
+    <BackLink fallback="/focus/starter" label="Back to session" className="-ml-2 text-muted-foreground" />
     <header className="pt-2"><p className="mb-2 text-xs font-semibold uppercase tracking-[0.18em] text-primary">Make it count</p><h1 className="text-3xl font-semibold tracking-tight">A moment to wrap up.</h1><p className="mt-2 text-sm text-muted-foreground">{run.template.name}{ctx.trackName ? ` · ${ctx.trackName}` : ""}. Keep what worked and leave yourself a way back in.</p></header>
     <Card className="grid grid-cols-2 gap-4 p-5"><div><p className="flex items-center gap-2 text-xs text-muted-foreground"><Clock3 className="h-4 w-4" />Time worked</p><p className="mt-2 font-mono text-2xl tabular-nums">{formatSessionTime(ctx.accumulatedMs)}</p></div><div><p className="flex items-center gap-2 text-xs text-muted-foreground"><ListChecks className="h-4 w-4" />Steps completed</p><p className="mt-2 text-2xl font-semibold">{run.completedStepIds.length}<span className="text-base font-normal text-muted-foreground"> / {run.template.steps.length}</span></p></div></Card>
     <Card className="p-5"><h2 className="mb-3 text-sm font-semibold">The workflow you followed</h2><ul className="space-y-3">{run.template.steps.map((step) => <li key={step.id}><label className="flex cursor-pointer items-center gap-3 text-sm"><input type="checkbox" className="h-4 w-4 accent-primary" checked={run.completedStepIds.includes(step.id)} onChange={(event) => ctx.updateStarter({ completedStepIds: event.target.checked ? [...run.completedStepIds, step.id] : run.completedStepIds.filter((id) => id !== step.id) })} />{step.title}</label></li>)}</ul><p className="mt-4 text-xs text-muted-foreground">You can finish a session at any point. Every useful experiment counts.</p></Card>

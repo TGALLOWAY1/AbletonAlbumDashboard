@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, Circle, Clock3, ListChecks, Pause, Play, Square, Video } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { BackLink } from "@/components/back-link";
 import { Textarea } from "@/components/ui/textarea";
 import { Card } from "@/components/ui/card";
 import { useFocusSession } from "@/components/focus-session-provider";
@@ -33,7 +34,7 @@ export function StarterActiveSession() {
   const end = () => { session.stop(); router.push("/focus/log"); };
 
   return <div className="mx-auto max-w-[1400px] space-y-6 pb-8">
-    <Link href={`/session-starters/${run.template.id}`} className="text-sm text-muted-foreground hover:text-primary">← Back to starter</Link>
+    <BackLink fallback={`/session-starters/${run.template.id}`} label="Back" className="-ml-2 text-muted-foreground" />
     <header className="flex flex-wrap items-end justify-between gap-5">
       <div><p className="mb-2 text-xs font-semibold uppercase tracking-[0.18em] text-primary">Your creative session</p><h1 className="text-3xl font-semibold tracking-tight">{run.template.name}</h1><p className="mt-2 text-sm text-muted-foreground">{session.trackName ? `${session.trackName} · ` : ""}{run.durationMinutes} minutes to make something useful.</p></div>
       <span className="rounded-full bg-primary/10 px-3 py-1.5 text-sm font-medium text-primary">{session.phase === "paused" ? "Paused · take your time" : session.phase === "stopped" ? "Ready to wrap up" : "In the flow"}</span>

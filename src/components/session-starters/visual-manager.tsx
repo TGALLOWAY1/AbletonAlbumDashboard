@@ -6,7 +6,7 @@ import { deleteStarterVisual, saveSessionStarter, uploadStarterVisual } from "@/
 import { STARTER_MEDIA_MAX_BYTES, type SessionStarter, type StarterMedia } from "@/lib/session-starters";
 import { StarterCover } from "./starter-cover";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 
 type VisualKind = StarterMedia["kind"];
@@ -107,11 +107,21 @@ export function VisualManager({ starter, onChange, disabled = false, readOnly = 
     {pending && <p role="status" className="sr-only">Saving visual changes…</p>}
     {error && <p role="alert" className="mt-3 rounded-md bg-danger/10 p-3 text-sm text-danger">{error}</p>}
     <Dialog open={fullscreen} onOpenChange={setFullscreen}>
-      <DialogContent className="h-[calc(100dvh-2rem)] max-w-[calc(100vw-2rem)] grid-rows-[auto_1fr] overflow-hidden p-4 sm:p-5">
-        <DialogHeader className="pr-10"><DialogTitle className="truncate">{visual?.name ?? `${starter.name} · Visual Guide`}</DialogTitle><DialogDescription>View the complete visual. Zoom in for small details.</DialogDescription></DialogHeader>
-        <div className="relative min-h-0 rounded-lg bg-surface-2">
-          <div className="h-full overflow-auto p-3">{visual ? <UploadedVisual key={visual.url} visual={visual} className={cn("mx-auto", zoomed ? "max-w-none" : "h-full max-h-full w-full object-contain")} /> : <StarterCover starter={starter} guide className="mx-auto h-full min-h-80 max-w-4xl" />}</div>
-          {visual && <Button type="button" variant="outline" size="sm" className="absolute bottom-3 right-3 bg-surface shadow-sm" onClick={() => setZoomed(!zoomed)}>{zoomed ? <ZoomOut className="size-4" /> : <ZoomIn className="size-4" />}{zoomed ? "Fit to screen" : "Original size"}</Button>}
+      {/* The viewer is a fixed frame: a title, one box that scrolls, and a
+          control row that never moves. "Original size" used to set the image
+          at its natural width inside a grid track that grew to match, so on
+          a phone the picture was cut off on the right with nothing to pan,
+          and the button to fit it again went with it, ~1,500px off screen. */}
+      <DialogContent className="flex h-[calc(100dvh-1.5rem)] max-w-[calc(100vw-1.5rem)] flex-col gap-3 overflow-hidden p-3 sm:h-[calc(100dvh-2rem)] sm:max-w-[calc(100vw-2rem)] sm:p-5">
+        <DialogHeader className="shrink-0 pr-10"><DialogTitle className="truncate">{visual?.name ?? `${starter.name} · Visual Guide`}</DialogTitle><DialogDescription>{zoomed ? "Drag to look around the full-size image." : "View the complete visual. Zoom in for small details."}</DialogDescription></DialogHeader>
+        <div className="relative min-h-0 flex-1 overflow-auto overscroll-contain rounded-lg bg-surface-2" data-testid="visual-viewer-scroll">
+          {visual
+            ? <UploadedVisual key={visual.url} visual={visual} className={zoomed ? "m-auto block max-w-none" : "absolute inset-0 size-full object-contain p-3"} />
+            : <div className="absolute inset-0 p-3"><StarterCover starter={starter} guide className="mx-auto h-full max-w-4xl" /></div>}
+        </div>
+        <div className="flex shrink-0 items-center justify-between gap-2">
+          {visual ? <Button type="button" variant="outline" onClick={() => setZoomed(!zoomed)}>{zoomed ? <ZoomOut className="size-4" /> : <ZoomIn className="size-4" />}{zoomed ? "Fit to screen" : "Original size"}</Button> : <span />}
+          <DialogClose asChild><Button type="button">Done</Button></DialogClose>
         </div>
       </DialogContent>
     </Dialog>

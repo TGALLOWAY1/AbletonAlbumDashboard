@@ -1,13 +1,17 @@
 import { describe, expect, it } from "vitest";
 import {
   NAV_STACK_MAX,
+  canonicalPath,
   parseStack,
   popCurrent,
   previousPath,
   pushPath,
   hasInAppHistory,
   replaceTop,
+  samePage,
   serializeStack,
+  settlePop,
+  unwindTo,
 } from "@/lib/nav-stack";
 
 describe("pushPath", () => {
@@ -29,6 +33,11 @@ describe("pushPath", () => {
       "/tracks/abc",
       "/albums/1",
     ]);
+  });
+
+  it("treats a track's mobile address as the same entry, not a second visit", () => {
+    // `/tracks/<id>` redirects to `/m/<id>` on a phone: one history entry.
+    expect(pushPath(["/", "/tracks/abc"], "/m/abc")).toEqual(["/", "/m/abc"]);
   });
 
   it("does not mutate the input stack", () => {
@@ -155,5 +164,71 @@ describe("parseStack / serializeStack", () => {
       "/",
       "/tracks/abc",
     ]);
+  });
+});
+
+describe("canonicalPath / samePage", () => {
+  it("drops the query and fragment", () => {
+    expect(canonicalPath("/m/abc?pane=log#history")).toBe("/tracks/abc");
+    expect(canonicalPath("/focus/new?type=1")).toBe("/focus/new");
+  });
+
+  it("folds a track's mobile address into its desktop one, and nothing else", () => {
+    expect(samePage("/m/abc", "/tracks/abc")).toBe(true);
+    expect(samePage("/m/abc", "/tracks/abc/listen")).toBe(false);
+    expect(samePage("/m/abc", "/tracks/xyz")).toBe(false);
+  });
+});
+
+describe("settlePop", () => {
+  it("takes the top off when the browser stepped back onto the entry below", () => {
+    // A → B → C, then the phone's back gesture to B. Recording that as a
+    // visit ([A, B, C, B]) is what made the in-app Back aim at C next.
+    expect(settlePop(["/a", "/b", "/c"], "/b")).toEqual(["/a", "/b"]);
+  });
+
+  it("is a no-op when BackLink already popped the page it left", () => {
+    expect(settlePop(["/a", "/b"], "/b")).toEqual(["/a", "/b"]);
+  });
+
+  it("records a forward step as a visit", () => {
+    expect(settlePop(["/a", "/b"], "/c")).toEqual(["/a", "/b", "/c"]);
+  });
+
+  it("matches a track under either address", () => {
+    expect(settlePop(["/tracks", "/m/abc", "/focus/abc"], "/m/abc")).toEqual([
+      "/tracks",
+      "/m/abc",
+    ]);
+  });
+});
+
+describe("unwindTo", () => {
+  it("goes back through the session to the track it was started from", () => {
+    // The timer replaced itself with the log, so the track is one step back.
+    expect(unwindTo(["/tracks", "/m/abc", "/focus/log"], "/focus/log", "/tracks/abc")).toBe(1);
+    expect(unwindTo(["/m/abc", "/focus/abc", "/focus/log"], "/focus/log", "/tracks/abc")).toBe(2);
+  });
+
+  it("passes pages inside the destination on the way to it", () => {
+    // gallery → starter → running starter → wrap-up: back to the gallery.
+    expect(
+      unwindTo(
+        ["/session-starters", "/session-starters/s1", "/focus/starter", "/focus/log"],
+        "/focus/log",
+        "/session-starters",
+      ),
+    ).toBe(3);
+  });
+
+  it("will not rewind past somewhere the user went on their own", () => {
+    expect(unwindTo(["/m/abc", "/library", "/focus/log"], "/focus/log", "/tracks/abc")).toBeNull();
+    // Everything is "inside" Home, so that rule does not apply to it.
+    expect(unwindTo(["/", "/tracks", "/focus/log"], "/focus/log", "/")).toBeNull();
+  });
+
+  it("is null for a deep link or a stack out of step with the page", () => {
+    expect(unwindTo(["/focus/log"], "/focus/log", "/")).toBeNull();
+    expect(unwindTo(["/", "/tracks"], "/focus/log", "/")).toBeNull();
   });
 });
