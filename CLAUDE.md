@@ -958,6 +958,17 @@ exception).
   side by side only `sm:pointer-fine:`). Never stop the zoom with
   `maximum-scale=1`: it also stops Android users pinch-zooming at all.
   `mobile-zoom.test.ts` compiles the stylesheet to check the rule.
+- **A page that is one column on a phone gets its desktop arrangement from
+  its own width, and the phone column does not change.** The focus runner,
+  `/focus/log` (and the starter wrap-up), `/tracks/new`, `/tracks/[id]/edit`,
+  `/albums/new`, the finishing-step notes and `/templates/[id]` each wrap
+  their root in `@container` and switch with `@3xl:`/`@4xl:` variants, not
+  `md:`/`lg:`: the sidebar takes 16rem of a desktop window, so the viewport
+  overstates the room by that much. Below the breakpoint the markup is the
+  phone's tree exactly — wrappers added for the wide layout are `contents`,
+  hidden, or nested `space-y` blocks where margins matter (`contents` boxes
+  take none) — and document order matches what is on screen in both. A
+  phone screenshot taken before and after such a change should be identical.
 - **Nothing is wider than a phone's screen.** Safari shrinks a page whose
   content is wider than the viewport to fit it, so one overflowing element
   reads as the app rescaling itself between pages.

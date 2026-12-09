@@ -243,258 +243,283 @@ export function FocusRunner({
     });
   };
 
+  // The arrangement follows the page's own width, not the viewport's — the
+  // sidebar takes 16rem of a desktop window. Under 56rem (`@4xl`) this is the
+  // single centred column a phone has always had, untouched: the wrappers
+  // added for the wide arrangement are `contents` or hidden there. From 56rem
+  // the column becomes a two-column grid — the work (header, plan and tasks)
+  // on the left, the session (clock, goal, notes, pickers, controls) down a
+  // card on the right — by placing the same elements, not by rendering a
+  // second copy.
+  //
+  // Document order is unchanged, so Tab and a screen reader still go header,
+  // plan, tasks, goal, notes, pickers, controls, which is also the order on
+  // screen. The clock is the one thing drawn out of order (top of the card)
+  // and it is not focusable. The card is a backdrop in the grid rather than a
+  // wrapper, because its contents come from two parents in the phone column.
   return (
-    <div className="flex min-h-[70vh] flex-col items-center justify-center gap-10 text-center">
-      <div className="flex w-full justify-start">
-        {/* A real step back, not a link to the track: pushing the track
-            again made the track's own Back arrow return here, and this one
-            return there, for ever. */}
-        {track ? (
-          <BackLink fallback={`/tracks/${track.id}`} label="Back to track" />
-        ) : (
-          <BackLink fallback="/" label="Back to Home" />
-        )}
-      </div>
-
-      <div className="flex flex-col gap-3">
-        <div className="text-xs uppercase tracking-[0.2em] text-muted-foreground">
-          {track ? "Focus" : "Session"}
-        </div>
-        <h1 className="text-4xl font-semibold tracking-tight">{headline}</h1>
-        {track && (
-          <p className="text-lg text-muted-foreground">
-            {nextTask
-              ? nextTask.description
-              : "No open tasks — add one below to anchor the session."}
-          </p>
-        )}
-        {phase === "idle" &&
-          (planning ? (
-            <section
-              aria-label="Session plan"
-              className="mx-auto mt-2 flex w-full max-w-md flex-col gap-3 rounded-xl border border-border bg-surface p-4 text-left"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="text-sm font-semibold">Session plan</h2>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="-mr-2 h-7 px-2 text-xs text-muted-foreground"
-                  onClick={() => setPlanning(false)}
-                >
-                  <X className="h-3.5 w-3.5" />
-                  No plan
-                </Button>
-              </div>
-              <PlanTimeChips value={planner.minutes} onChange={planner.setMinutes} />
-              {plannerTrack && (
-                <PlanEnergyChips value={planner.energy} onChange={planner.setEnergy} />
-              )}
-              <div className="flex items-center gap-2">
-                <label htmlFor={kindFieldId} className="shrink-0 text-xs text-muted-foreground">
-                  Focus
-                </label>
-                <PlanKindSelect id={kindFieldId} value={planner.kind} onChange={planner.setKind} />
-                {planner.hasAnother && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="h-8 shrink-0 px-2 text-xs pointer-coarse:h-10"
-                    onClick={planner.another}
-                  >
-                    <RefreshCw className="h-3.5 w-3.5" />
-                    Another
-                  </Button>
-                )}
-              </div>
-              <div>
-                <div className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-                  {!planner.plan.grounded
-                    ? "First step"
-                    : planner.recommended
-                      ? "Recommended"
-                      : "Your pick"}
-                </div>
-                <p className="mt-0.5 wrap-anywhere text-base font-semibold leading-snug">
-                  {planner.plan.objective}
-                </p>
-                <p className="mt-1 wrap-anywhere text-xs text-muted-foreground">
-                  {planner.plan.reason}
-                </p>
-                {planner.recommendation && (
-                  <PlanWhy recommendation={planner.recommendation} className="mt-2" />
-                )}
-              </div>
-              <PlanAlternatives
-                alternatives={planner.alternatives}
-                currentKind={planner.kind}
-                onChoose={planner.choose}
-              />
-              <PlanDetails plan={planner.plan} />
-              <PlanAssets suggestions={planner.suggestions} />
-            </section>
-          ) : (
-            <div className="mx-auto mt-1">
-              <Button type="button" variant="outline" size="sm" onClick={() => setPlanning(true)}>
-                <Compass className="h-4 w-4" />
-                Plan this session
-              </Button>
-            </div>
-          ))}
-        {phase !== "idle" && pageOwnsSession && ctx.kind && (
-          <section
-            aria-label="Session plan"
-            className="mx-auto mt-2 flex w-full max-w-md flex-col gap-3 rounded-xl border border-border bg-surface p-4 text-left"
-          >
-            <h2 className="text-sm font-semibold">
-              {SESSION_KIND_INFO[ctx.kind].label} session
-              {ctx.targetMs != null && (
-                <span className="font-normal text-muted-foreground">
-                  {" "}
-                  · {targetMinutes(ctx.targetMs)} min planned
-                </span>
-              )}
-            </h2>
-            <PlanDetails
-              plan={{
-                output: SESSION_KIND_INFO[ctx.kind].output,
-                definitionOfDone: ctx.brief?.definitionOfDone ?? SESSION_KIND_INFO[ctx.kind].doneWhen,
-                startingAction: ctx.brief?.startingAction ?? "Open the project and begin.",
-                tasks: (ctx.brief?.items ?? []).map((description, index) => ({
-                  id: `item-${index}`,
-                  description,
-                  stage: null,
-                  estimatedMinutes: null,
-                  sectionId: null,
-                  priority: null,
-                })),
-                resources: ctx.brief?.resources ?? [],
-                rule: SESSION_KIND_INFO[ctx.kind].rule ?? null,
-              }}
-            />
-          </section>
-        )}
-        <div className="mx-auto mt-2 w-full max-w-md text-left">
+    <div className="@container">
+      <div className="flex min-h-[70vh] flex-col items-center justify-center gap-10 text-center @4xl:mx-auto @4xl:grid @4xl:max-w-7xl @4xl:grid-cols-[minmax(0,1fr)_24rem] @4xl:grid-rows-[auto_auto_auto_auto_auto_1fr] @4xl:items-start @4xl:gap-x-10 @4xl:gap-y-5">
+        <div
+          aria-hidden
+          className="hidden rounded-lg border border-border bg-surface shadow-sm @4xl:col-start-2 @4xl:row-start-2 @4xl:row-end-6 @4xl:block @4xl:self-stretch"
+        />
+        <div className="flex w-full justify-start @4xl:col-span-2 @4xl:row-start-1">
+          {/* A real step back, not a link to the track: pushing the track
+              again made the track's own Back arrow return here, and this one
+              return there, for ever. */}
           {track ? (
-            <TrackTodoList
-              trackId={track.id}
-              initial={trackTodos ?? []}
-              variant="mobile"
-            />
+            <BackLink fallback={`/tracks/${track.id}`} label="Back to track" />
           ) : (
-            <SessionTodoChecklist
-              items={todos}
-              onChange={ctx.setTodos}
-              placeholder="Add a task for this session…"
-            />
+            <BackLink fallback="/" label="Back to Home" />
           )}
         </div>
-        {phase !== "idle" && (
-          <div className="mx-auto mt-1 w-full max-w-md text-left">
-            <Label htmlFor="focus-goal" className="text-xs text-muted-foreground">
-              This session&apos;s goal
-            </Label>
-            <Input
-              id="focus-goal"
-              value={goal}
-              onChange={(e) => ctx.setGoal(e.target.value)}
-              placeholder="One outcome you're aiming for…"
-              className="mt-1"
-            />
-          </div>
-        )}
-        <div className="mx-auto mt-1 w-full max-w-md text-left">
-          <Label htmlFor="focus-notes" className="text-xs text-muted-foreground">
-            Session notes
-          </Label>
-          <Textarea
-            id="focus-notes"
-            value={notes}
-            onChange={(e) => ctx.setNotes(e.target.value)}
-            rows={3}
-            placeholder="Jot ideas, blockers, or thoughts as they come up…"
-            className="mt-1"
-          />
-        </div>
-      </div>
 
-      <div className="font-mono text-7xl tabular-nums">
-        {formatHMS(elapsedMs)}
-      </div>
-
-      {/* Track and session type — pick or change either before Start and
-          while running. One row on desktop, stacked on a phone. */}
-      <div className="mx-auto flex w-full max-w-md flex-col gap-3 text-left md:flex-row md:items-start">
-        {tracks && (
-          <TrackPicker
-            tracks={tracks}
-            value={track?.id ?? null}
-            onChange={handleTrackChange}
-            size="lg"
-            className="md:flex-1"
-          />
-        )}
-        {sessionTypes && sessionTypes.length > 0 && (
-          <div className="flex min-w-0 flex-col gap-1 md:flex-1">
-            <SessionTypePicker
-              types={sessionTypes}
-              value={effectiveSessionTypeId}
-              onChange={handleSessionTypeChange}
-              isDisabled={(t) => !canSelectSessionType(t, track?.id ?? null)}
-              disabledHint="Requires a track — pick one first."
-              size="lg"
-            />
-            {!track &&
-              sessionTypes.some(
-                (t) => t.id !== effectiveSessionTypeId && t.requires_track,
-              ) && (
-                <p className="text-xs text-muted-foreground">
-                  Some session types need a track — pick one above to unlock them.
-                </p>
+        <div className="flex flex-col gap-3 @4xl:contents">
+          <div className="contents @4xl:col-start-1 @4xl:row-start-2 @4xl:row-end-7 @4xl:flex @4xl:min-w-0 @4xl:flex-col @4xl:gap-3 @4xl:text-left">
+            <div className="text-xs uppercase tracking-[0.2em] text-muted-foreground">
+              {track ? "Focus" : "Session"}
+            </div>
+            <h1 className="text-4xl font-semibold tracking-tight">{headline}</h1>
+            {track && (
+              <p className="text-lg text-muted-foreground">
+                {nextTask
+                  ? nextTask.description
+                  : "No open tasks — add one below to anchor the session."}
+              </p>
+            )}
+            {phase === "idle" &&
+              (planning ? (
+                <section
+                  aria-label="Session plan"
+                  className="mx-auto mt-2 flex w-full max-w-md flex-col gap-3 rounded-xl border border-border bg-surface p-4 text-left @4xl:mx-0 @4xl:max-w-none"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="text-sm font-semibold">Session plan</h2>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="-mr-2 h-7 px-2 text-xs text-muted-foreground"
+                      onClick={() => setPlanning(false)}
+                    >
+                      <X className="h-3.5 w-3.5" />
+                      No plan
+                    </Button>
+                  </div>
+                  <PlanTimeChips value={planner.minutes} onChange={planner.setMinutes} />
+                  {plannerTrack && (
+                    <PlanEnergyChips value={planner.energy} onChange={planner.setEnergy} />
+                  )}
+                  <div className="flex items-center gap-2">
+                    <label htmlFor={kindFieldId} className="shrink-0 text-xs text-muted-foreground">
+                      Focus
+                    </label>
+                    <PlanKindSelect id={kindFieldId} value={planner.kind} onChange={planner.setKind} />
+                    {planner.hasAnother && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="h-8 shrink-0 px-2 text-xs pointer-coarse:h-10"
+                        onClick={planner.another}
+                      >
+                        <RefreshCw className="h-3.5 w-3.5" />
+                        Another
+                      </Button>
+                    )}
+                  </div>
+                  <div>
+                    <div className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                      {!planner.plan.grounded
+                        ? "First step"
+                        : planner.recommended
+                          ? "Recommended"
+                          : "Your pick"}
+                    </div>
+                    <p className="mt-0.5 wrap-anywhere text-base font-semibold leading-snug">
+                      {planner.plan.objective}
+                    </p>
+                    <p className="mt-1 wrap-anywhere text-xs text-muted-foreground">
+                      {planner.plan.reason}
+                    </p>
+                    {planner.recommendation && (
+                      <PlanWhy recommendation={planner.recommendation} className="mt-2" />
+                    )}
+                  </div>
+                  <PlanAlternatives
+                    alternatives={planner.alternatives}
+                    currentKind={planner.kind}
+                    onChoose={planner.choose}
+                  />
+                  <PlanDetails plan={planner.plan} />
+                  <PlanAssets suggestions={planner.suggestions} />
+                </section>
+              ) : (
+                <div className="mx-auto mt-1 @4xl:mx-0">
+                  <Button type="button" variant="outline" size="sm" onClick={() => setPlanning(true)}>
+                    <Compass className="h-4 w-4" />
+                    Plan this session
+                  </Button>
+                </div>
+              ))}
+            {phase !== "idle" && pageOwnsSession && ctx.kind && (
+              <section
+                aria-label="Session plan"
+                className="mx-auto mt-2 flex w-full max-w-md flex-col gap-3 rounded-xl border border-border bg-surface p-4 text-left @4xl:mx-0 @4xl:max-w-none"
+              >
+                <h2 className="text-sm font-semibold">
+                  {SESSION_KIND_INFO[ctx.kind].label} session
+                  {ctx.targetMs != null && (
+                    <span className="font-normal text-muted-foreground">
+                      {" "}
+                      · {targetMinutes(ctx.targetMs)} min planned
+                    </span>
+                  )}
+                </h2>
+                <PlanDetails
+                  plan={{
+                    output: SESSION_KIND_INFO[ctx.kind].output,
+                    definitionOfDone: ctx.brief?.definitionOfDone ?? SESSION_KIND_INFO[ctx.kind].doneWhen,
+                    startingAction: ctx.brief?.startingAction ?? "Open the project and begin.",
+                    tasks: (ctx.brief?.items ?? []).map((description, index) => ({
+                      id: `item-${index}`,
+                      description,
+                      stage: null,
+                      estimatedMinutes: null,
+                      sectionId: null,
+                      priority: null,
+                    })),
+                    resources: ctx.brief?.resources ?? [],
+                    rule: SESSION_KIND_INFO[ctx.kind].rule ?? null,
+                  }}
+                />
+              </section>
+            )}
+            <div className="mx-auto mt-2 w-full max-w-md text-left @4xl:mx-0 @4xl:max-w-none">
+              {track ? (
+                <TrackTodoList
+                  trackId={track.id}
+                  initial={trackTodos ?? []}
+                  variant="mobile"
+                />
+              ) : (
+                <SessionTodoChecklist
+                  items={todos}
+                  onChange={ctx.setTodos}
+                  placeholder="Add a task for this session…"
+                />
               )}
+            </div>
           </div>
-        )}
-      </div>
+          <div className="contents @4xl:col-start-2 @4xl:row-start-3 @4xl:flex @4xl:flex-col @4xl:gap-5 @4xl:px-6">
+            {phase !== "idle" && (
+              <div className="mx-auto mt-1 w-full max-w-md text-left @4xl:mt-0 @4xl:max-w-none">
+                <Label htmlFor="focus-goal" className="text-xs text-muted-foreground">
+                  This session&apos;s goal
+                </Label>
+                <Input
+                  id="focus-goal"
+                  value={goal}
+                  onChange={(e) => ctx.setGoal(e.target.value)}
+                  placeholder="One outcome you're aiming for…"
+                  className="mt-1"
+                />
+              </div>
+            )}
+            <div className="mx-auto mt-1 w-full max-w-md text-left @4xl:mt-0 @4xl:max-w-none">
+              <Label htmlFor="focus-notes" className="text-xs text-muted-foreground">
+                Session notes
+              </Label>
+              <Textarea
+                id="focus-notes"
+                value={notes}
+                onChange={(e) => ctx.setNotes(e.target.value)}
+                rows={3}
+                placeholder="Jot ideas, blockers, or thoughts as they come up…"
+                className="mt-1"
+              />
+            </div>
+          </div>
+        </div>
 
-      <div className="flex flex-wrap items-center justify-center gap-3">
-        {phase === "idle" && (
-          <Button size="lg" onClick={start}>
-            <Play className="h-5 w-5" />
-            {planning ? `Start ${planner.plan.minutes}-minute session` : "Start session"}
-          </Button>
-        )}
-        {phase === "running" && (
-          <>
-            <Button size="lg" variant="outline" onClick={ctx.pause}>
-              <Pause className="h-5 w-5" />
-              Pause
-            </Button>
-            <Button size="lg" variant="accent" onClick={ctx.stop}>
-              <Square className="h-5 w-5" />
-              Stop &amp; log
-            </Button>
-          </>
-        )}
-        {phase === "paused" && (
-          <>
-            <Button size="lg" onClick={ctx.resume}>
+        <div className="font-mono text-7xl tabular-nums @4xl:col-start-2 @4xl:row-start-2 @4xl:self-center @4xl:px-6 @4xl:pt-6 @4xl:text-center @4xl:text-6xl">
+          {formatHMS(elapsedMs)}
+        </div>
+
+        {/* Track and session type — pick or change either before Start and
+            while running. One row from `md:`, stacked on a phone and in the
+            wide arrangement's card. */}
+        <div className="mx-auto flex w-full max-w-md flex-col gap-3 text-left md:flex-row md:items-start @4xl:col-start-2 @4xl:row-start-4 @4xl:max-w-none @4xl:flex-col @4xl:items-stretch @4xl:px-6">
+          {tracks && (
+            <TrackPicker
+              tracks={tracks}
+              value={track?.id ?? null}
+              onChange={handleTrackChange}
+              size="lg"
+              className="md:flex-1"
+            />
+          )}
+          {sessionTypes && sessionTypes.length > 0 && (
+            <div className="flex min-w-0 flex-col gap-1 md:flex-1">
+              <SessionTypePicker
+                types={sessionTypes}
+                value={effectiveSessionTypeId}
+                onChange={handleSessionTypeChange}
+                isDisabled={(t) => !canSelectSessionType(t, track?.id ?? null)}
+                disabledHint="Requires a track — pick one first."
+                size="lg"
+              />
+              {!track &&
+                sessionTypes.some(
+                  (t) => t.id !== effectiveSessionTypeId && t.requires_track,
+                ) && (
+                  <p className="text-xs text-muted-foreground">
+                    Some session types need a track — pick one above to unlock them.
+                  </p>
+                )}
+            </div>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center justify-center gap-3 @4xl:col-start-2 @4xl:row-start-5 @4xl:w-full @4xl:px-6 @4xl:pb-6 @4xl:*:flex-1">
+          {phase === "idle" && (
+            <Button size="lg" onClick={start}>
               <Play className="h-5 w-5" />
-              Resume
+              {planning ? `Start ${planner.plan.minutes}-minute session` : "Start session"}
             </Button>
-            <Button size="lg" variant="accent" onClick={ctx.stop}>
+          )}
+          {phase === "running" && (
+            <>
+              <Button size="lg" variant="outline" onClick={ctx.pause}>
+                <Pause className="h-5 w-5" />
+                Pause
+              </Button>
+              <Button size="lg" variant="accent" onClick={ctx.stop}>
+                <Square className="h-5 w-5" />
+                Stop &amp; log
+              </Button>
+            </>
+          )}
+          {phase === "paused" && (
+            <>
+              <Button size="lg" onClick={ctx.resume}>
+                <Play className="h-5 w-5" />
+                Resume
+              </Button>
+              <Button size="lg" variant="accent" onClick={ctx.stop}>
+                <Square className="h-5 w-5" />
+                Stop &amp; log
+              </Button>
+            </>
+          )}
+          {phase === "stopped" && (
+            <Button size="lg" onClick={() => replaceRoute(router, pathname, "/focus/log")}>
               <Square className="h-5 w-5" />
-              Stop &amp; log
+              Log session
             </Button>
-          </>
-        )}
-        {phase === "stopped" && (
-          <Button size="lg" onClick={() => replaceRoute(router, pathname, "/focus/log")}>
-            <Square className="h-5 w-5" />
-            Log session
-          </Button>
-        )}
+          )}
+        </div>
       </div>
     </div>
   );
