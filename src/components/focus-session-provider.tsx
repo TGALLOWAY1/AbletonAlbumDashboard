@@ -129,6 +129,13 @@ type FocusSessionContextValue = FocusSessionState & {
   resume: () => void;
   stop: () => void;
   reset: () => void;
+  /**
+   * Take back a session that has only just begun — the Cancel on the "Session
+   * started" toast. Unlike `reset` it does nothing once the session has been
+   * stopped: that toast is still on screen for a few seconds after a quick
+   * Stop, and by then the session is something waiting to be logged.
+   */
+  cancelStart: () => void;
   setTodos: (next: ChecklistItem[]) => void;
   setNotes: (next: string) => void;
   /** User-driven goal edit — marks `goalEdited` so a later track switch won't overwrite it. */
@@ -283,6 +290,12 @@ export function FocusSessionProvider({ children }: { children: React.ReactNode }
     setState(INITIAL_STATE);
   }, []);
 
+  const cancelStart = useCallback(() => {
+    setState((prev) =>
+      prev.phase === "running" || prev.phase === "paused" ? INITIAL_STATE : prev,
+    );
+  }, []);
+
   const setTodos = useCallback((next: ChecklistItem[]) => {
     setState((prev) => ({ ...prev, todos: next }));
   }, []);
@@ -336,6 +349,7 @@ export function FocusSessionProvider({ children }: { children: React.ReactNode }
     resume,
     stop,
     reset,
+    cancelStart,
     setTodos,
     setNotes,
     setGoal,

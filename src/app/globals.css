@@ -73,6 +73,24 @@ body {
 }
 
 /*
+ * Toasts sit just above the phone's bottom nav — which is exactly where a
+ * page's own action bar is pinned (`APP_CHROME.phoneActionBar`: Start and
+ * Stop on the focus runner, Save on the wrap-up). A toast drawn over that bar
+ * hides the button it most often talks about, so a page that has one lifts
+ * the toast region clear of it. Unlayered on purpose: it has to beat the
+ * `bottom-24` utility on the region. 48rem is `md:`, where the bar and the
+ * nav both stop existing.
+ */
+@media (width < 48rem) {
+  body:has([data-phone-bar]) [data-toast-region] {
+    /* 3.75rem of nav + the bar's 4.3rem + a gap. One length, already added
+       up: the dev server's CSS step dropped this whole rule when the sum
+       was written out as two rem terms beside the env(). */
+    bottom: calc(9rem + env(safe-area-inset-bottom));
+  }
+}
+
+/*
  * The dashboard grid (src/components/dashboard/dashboard-grid.tsx).
  *
  * One DOM, three arrangements, chosen by how wide the dashboard itself is —

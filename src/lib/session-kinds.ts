@@ -131,13 +131,25 @@ export function kindForMilestone(milestone: MilestoneKey): SessionKind {
 /** `?kind=` on the focus runner. */
 export const SESSION_KIND_PARAM = "kind";
 
+/**
+ * `?start=1` on the focus runner: begin the session on arrival instead of
+ * waiting for Start. The runner uses it once and takes it out of the URL, so
+ * neither Back nor a reload can start a second session.
+ */
+export const FOCUS_START_PARAM = "start";
+
 export function focusHref(
   trackId: string | null,
-  options: { kind?: SessionKind | null; minutes?: number | null } = {},
+  options: {
+    kind?: SessionKind | null;
+    minutes?: number | null;
+    start?: boolean;
+  } = {},
 ): string {
   const params = new URLSearchParams();
   if (options.kind) params.set(SESSION_KIND_PARAM, options.kind);
   if (options.minutes && options.minutes > 0) params.set("minutes", String(options.minutes));
+  if (options.start) params.set(FOCUS_START_PARAM, "1");
   const qs = params.toString();
   return `${trackId ? `/focus/${trackId}` : "/focus/new"}${qs ? `?${qs}` : ""}`;
 }

@@ -1,8 +1,8 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useId, useState } from "react";
-import { Compass, Pause, Play, RefreshCw, Square, X } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
+import { ChevronDown, Compass, Pause, Play, RefreshCw, Square, X } from "lucide-react";
 import { BackLink } from "@/components/back-link";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -33,7 +33,14 @@ import {
 } from "@/components/planner/plan-parts";
 import { useSessionPlan } from "@/components/planner/use-session-plan";
 import { targetMinutes } from "@/lib/focus-timer";
-import { SESSION_KIND_INFO, SESSION_KIND_PARAM, type SessionKind } from "@/lib/session-kinds";
+import {
+  FOCUS_START_PARAM,
+  SESSION_KIND_INFO,
+  SESSION_KIND_PARAM,
+  type SessionKind,
+} from "@/lib/session-kinds";
+import { cn } from "@/lib/utils";
+import { APP_CHROME } from "@/lib/layout-chrome";
 import type { PlannerTrack } from "@/lib/session-planner";
 import type { StudioAsset } from "@/lib/studio-assets";
 
@@ -80,6 +87,12 @@ export function FocusRunner({
     initialMinutes,
     assets: studioAssets,
   });
+  // On a phone the plan opens as its conclusion — the kind, the length and
+  // the objective — with the controls that change it behind "Change". Shown
+  // whole, it was several screens between the song's name and the clock. The
+  // wide arrangement has a column for it and always shows everything.
+  const [planOpen, setPlanOpen] = useState(false);
+  const planBodyId = useId();
 
   // The next action is the top of the open task list — an ordering, not a
   // stored flag — so the session goal and the track page always agree about
@@ -192,6 +205,66 @@ export function FocusRunner({
     }
   };
 
+  /** Start this page's session. False when something stopped it (and said so). */
+  const start = (): boolean => {
+    // A session type flagged requires_track can't run track-less from
+    // /focus/new.
+    if (!track && effectiveSessionType?.requires_track) {
+      toast(`${effectiveSessionType.name} sessions require a track.`);
+      return false;
+    }
+    if (planning) {
+      if (planner.blocked) {
+        toast(`${SESSION_KIND_INFO[planner.kind].label} sessions are about one song — pick a track first.`);
+        return false;
+      }
+      planner.start({ sessionTypeId: effectiveSessionType?.id ?? null });
+      // An open-ended kind (Create, Build, Perform) runs without a track, so
+      // its session belongs to the track-less runner, not this track's page.
+      if (track && planner.plan.trackId == null) replaceRoute(router, pathname, "/focus/new");
+      return true;
+    }
+    ctx.start({
+      trackId: track?.id ?? null,
+      trackName: track?.name ?? effectiveSessionType?.name ?? null,
+      sessionTypeId: effectiveSessionType?.id ?? null,
+      // Committing to one outcome up front; the log page asks whether you
+      // got there. Defaults to the top open task.
+      goal: nextTask?.description ?? "",
+    });
+    return true;
+  };
+
+  // "Resume production" on the dashboard arrives with `?start=1`: the button
+  // said what it would do, so the session begins rather than waiting for a
+  // second press on Start. The flag is read from the live URL — not handed
+  // down by the server page, whose rendered copy the router restores on Back
+  // — and removed before anything else, so Back and reload cannot start
+  // another. It waits for the provider to restore a stored session first: on
+  // a hard load that happens after this page's first effects, and starting
+  // then would overwrite a session that was already running.
+  const startFlagRead = useRef(false);
+  useEffect(() => {
+    if (!ctx.isHydrated || startFlagRead.current) return;
+    startFlagRead.current = true;
+    const url = new URL(window.location.href);
+    if (url.searchParams.get(FOCUS_START_PARAM) !== "1") return;
+    url.searchParams.delete(FOCUS_START_PARAM);
+    window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+    if (isOtherSessionActive) return;
+    if (ctx.phase === "paused") {
+      ctx.resume();
+    } else if (ctx.phase === "idle" && start()) {
+      // One press started a timer, so one press takes it back.
+      toast(
+        planning
+          ? `Started a ${planner.plan.minutes}-minute ${SESSION_KIND_INFO[planner.kind].label} session`
+          : "Session started",
+        { duration: 6000, action: { label: "Cancel", onClick: ctx.cancelStart } },
+      );
+    }
+  });
+
   const activeFocusPath = focusSessionPath(ctx);
 
   if (isOtherSessionActive) {
@@ -215,34 +288,6 @@ export function FocusRunner({
 
   const headline = track?.name ?? effectiveSessionType?.name ?? "Focus";
 
-  const start = () => {
-    // A session type flagged requires_track can't run track-less from
-    // /focus/new.
-    if (!track && effectiveSessionType?.requires_track) {
-      toast(`${effectiveSessionType.name} sessions require a track.`);
-      return;
-    }
-    if (planning) {
-      if (planner.blocked) {
-        toast(`${SESSION_KIND_INFO[planner.kind].label} sessions are about one song — pick a track first.`);
-        return;
-      }
-      planner.start({ sessionTypeId: effectiveSessionType?.id ?? null });
-      // An open-ended kind (Create, Build, Perform) runs without a track, so
-      // its session belongs to the track-less runner, not this track's page.
-      if (track && planner.plan.trackId == null) replaceRoute(router, pathname, "/focus/new");
-      return;
-    }
-    ctx.start({
-      trackId: track?.id ?? null,
-      trackName: track?.name ?? effectiveSessionType?.name ?? null,
-      sessionTypeId: effectiveSessionType?.id ?? null,
-      // Committing to one outcome up front; the log page asks whether you
-      // got there. Defaults to the top open task.
-      goal: nextTask?.description ?? "",
-    });
-  };
-
   // The arrangement follows the page's own width, not the viewport's — the
   // sidebar takes 16rem of a desktop window. Under 56rem (`@4xl`) this is the
   // single centred column a phone has always had, untouched: the wrappers
@@ -259,7 +304,7 @@ export function FocusRunner({
   // wrapper, because its contents come from two parents in the phone column.
   return (
     <div className="@container">
-      <div className="flex min-h-[70vh] flex-col items-center justify-center gap-10 text-center @4xl:mx-auto @4xl:grid @4xl:max-w-7xl @4xl:grid-cols-[minmax(0,1fr)_24rem] @4xl:grid-rows-[auto_auto_auto_auto_auto_1fr] @4xl:items-start @4xl:gap-x-10 @4xl:gap-y-5">
+      <div className="flex min-h-[70vh] flex-col items-center justify-center gap-10 text-center max-md:pb-16 @4xl:mx-auto @4xl:grid @4xl:max-w-7xl @4xl:grid-cols-[minmax(0,1fr)_24rem] @4xl:grid-rows-[auto_auto_auto_auto_auto_1fr] @4xl:items-start @4xl:gap-x-10 @4xl:gap-y-5">
         <div
           aria-hidden
           className="hidden rounded-lg border border-border bg-surface shadow-sm @4xl:col-start-2 @4xl:row-start-2 @4xl:row-end-6 @4xl:block @4xl:self-stretch"
@@ -295,39 +340,71 @@ export function FocusRunner({
                   className="mx-auto mt-2 flex w-full max-w-md flex-col gap-3 rounded-xl border border-border bg-surface p-4 text-left @4xl:mx-0 @4xl:max-w-none"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <h2 className="text-sm font-semibold">Session plan</h2>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="-mr-2 h-7 px-2 text-xs text-muted-foreground"
-                      onClick={() => setPlanning(false)}
-                    >
-                      <X className="h-3.5 w-3.5" />
-                      No plan
-                    </Button>
-                  </div>
-                  <PlanTimeChips value={planner.minutes} onChange={planner.setMinutes} />
-                  {plannerTrack && (
-                    <PlanEnergyChips value={planner.energy} onChange={planner.setEnergy} />
-                  )}
-                  <div className="flex items-center gap-2">
-                    <label htmlFor={kindFieldId} className="shrink-0 text-xs text-muted-foreground">
-                      Focus
-                    </label>
-                    <PlanKindSelect id={kindFieldId} value={planner.kind} onChange={planner.setKind} />
-                    {planner.hasAnother && (
+                    <h2 className="min-w-0 text-sm font-semibold">
+                      Session plan
+                      {!planOpen && (
+                        // Its own line: beside the heading it wrapped after
+                        // the separator on a 375px phone.
+                        <span className="block truncate text-xs font-normal text-muted-foreground @4xl:hidden">
+                          {SESSION_KIND_INFO[planner.kind].label} · {planner.plan.minutes} min
+                        </span>
+                      )}
+                    </h2>
+                    <div className="flex shrink-0 items-center">
                       <Button
                         type="button"
-                        variant="outline"
+                        variant="ghost"
                         size="sm"
-                        className="h-8 shrink-0 px-2 text-xs pointer-coarse:h-10"
-                        onClick={planner.another}
+                        className="h-7 px-2 text-xs text-muted-foreground pointer-coarse:h-9 @4xl:hidden"
+                        aria-expanded={planOpen}
+                        aria-controls={planBodyId}
+                        onClick={() => setPlanOpen((open) => !open)}
                       >
-                        <RefreshCw className="h-3.5 w-3.5" />
-                        Another
+                        {planOpen ? "Done" : "Change"}
+                        <ChevronDown
+                          className={cn("h-3.5 w-3.5 transition-transform", planOpen && "rotate-180")}
+                          aria-hidden
+                        />
                       </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="-mr-2 h-7 px-2 text-xs text-muted-foreground pointer-coarse:h-9"
+                        onClick={() => setPlanning(false)}
+                      >
+                        <X className="h-3.5 w-3.5" />
+                        No plan
+                      </Button>
+                    </div>
+                  </div>
+                  {/* `contents`, so the section's own gap still spaces these. */}
+                  <div
+                    id={planBodyId}
+                    className={planOpen ? "contents" : "hidden @4xl:contents"}
+                  >
+                    <PlanTimeChips value={planner.minutes} onChange={planner.setMinutes} />
+                    {plannerTrack && (
+                      <PlanEnergyChips value={planner.energy} onChange={planner.setEnergy} />
                     )}
+                    <div className="flex items-center gap-2">
+                      <label htmlFor={kindFieldId} className="shrink-0 text-xs text-muted-foreground">
+                        Focus
+                      </label>
+                      <PlanKindSelect id={kindFieldId} value={planner.kind} onChange={planner.setKind} />
+                      {planner.hasAnother && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="h-8 shrink-0 px-2 text-xs pointer-coarse:h-10"
+                          onClick={planner.another}
+                        >
+                          <RefreshCw className="h-3.5 w-3.5" />
+                          Another
+                        </Button>
+                      )}
+                    </div>
                   </div>
                   <div>
                     <div className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
@@ -344,16 +421,21 @@ export function FocusRunner({
                       {planner.plan.reason}
                     </p>
                     {planner.recommendation && (
-                      <PlanWhy recommendation={planner.recommendation} className="mt-2" />
+                      <PlanWhy
+                        recommendation={planner.recommendation}
+                        className={cn("mt-2", !planOpen && "hidden @4xl:block")}
+                      />
                     )}
                   </div>
-                  <PlanAlternatives
-                    alternatives={planner.alternatives}
-                    currentKind={planner.kind}
-                    onChoose={planner.choose}
-                  />
-                  <PlanDetails plan={planner.plan} />
-                  <PlanAssets suggestions={planner.suggestions} />
+                  <div className={planOpen ? "contents" : "hidden @4xl:contents"}>
+                    <PlanAlternatives
+                      alternatives={planner.alternatives}
+                      currentKind={planner.kind}
+                      onChoose={planner.choose}
+                    />
+                    <PlanDetails plan={planner.plan} />
+                    <PlanAssets suggestions={planner.suggestions} />
+                  </div>
                 </section>
               ) : (
                 <div className="mx-auto mt-1 @4xl:mx-0">
@@ -482,7 +564,30 @@ export function FocusRunner({
           )}
         </div>
 
-        <div className="flex flex-wrap items-center justify-center gap-3 @4xl:col-start-2 @4xl:row-start-5 @4xl:w-full @4xl:px-6 @4xl:pb-6 @4xl:*:flex-1">
+        {/* On a phone these are a bar fixed above the bottom nav — the bar the
+            session-starter page has — because Start used to be the last thing
+            on a page several screens long, and Stop the last thing under a
+            task list. `max-md:` and not a container query: the bar is placed
+            against the viewport, and what it must clear (the bottom nav)
+            exists below `md:` only. From `md:` up they are in the flow, where
+            they have always been. It is one element in both, so there is one
+            Start button. The positioning is `APP_CHROME.phoneActionBar`. */}
+        <div
+          data-phone-bar
+          className={cn(
+            "flex flex-wrap items-center justify-center gap-3 max-md:flex-nowrap max-md:[&>button]:min-w-0 max-md:[&>button]:flex-1 @4xl:col-start-2 @4xl:row-start-5 @4xl:w-full @4xl:px-6 @4xl:pb-6 @4xl:*:flex-1",
+            APP_CHROME.phoneActionBar,
+          )}
+        >
+          {phase !== "idle" && (
+            // The big clock scrolls away with the page; the bar does not.
+            <span
+              aria-hidden
+              className="shrink-0 font-mono text-base tabular-nums text-muted-foreground md:hidden"
+            >
+              {formatHMS(elapsedMs)}
+            </span>
+          )}
           {phase === "idle" && (
             <Button size="lg" onClick={start}>
               <Play className="h-5 w-5" />

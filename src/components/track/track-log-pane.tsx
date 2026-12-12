@@ -432,32 +432,64 @@ function SessionEntry({
   outputs: string[];
   variant: "desktop" | "mobile";
 }) {
+  const whatChanged = session.improved?.trim() ?? "";
+  const goal = session.goal?.trim() ?? "";
+  const nextAction = session.handoff_next?.trim() ?? "";
+
   const hasDetail =
-    !!session.goal?.trim() ||
+    !!goal ||
+    !!whatChanged ||
+    !!nextAction ||
     session.activities.length > 0 ||
     !!session.notes_md ||
     session.progress_impact_rating != null ||
     session.enjoyment_rating != null;
 
-  const summary = (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-      <span className="font-medium tabular-nums text-muted-foreground">
-        {session.started_at
-          ? format(new Date(session.started_at), "MMM d, yyyy · HH:mm")
-          : "Unknown date"}
-      </span>
-      <span className="flex items-center gap-1 font-semibold tabular-nums">
-        <AudioLines className="h-3.5 w-3.5 text-muted-foreground" />
-        {formatDuration(sessionSeconds(session))}
-      </span>
-      {outputs.length > 0 && (
-        // What the sitting left behind, said as fact: a bounce arrived while
-        // it ran or right after. It says nothing about how good it is.
-        <span className="flex min-w-0 items-center gap-1 text-muted-foreground">
-          <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden />
-          <span className="sr-only">Bounced: </span>
-          <span className="min-w-0 truncate">{outputs.join(", ")}</span>
+  // A row used to be a date and a duration, so the log said when the song was
+  // worked on and never what happened to it — that was all behind the
+  // disclosure, and "what changed" was not printed anywhere on this page.
+  // The closed row now carries one line of it: what changed, or failing that
+  // the goal and whether it was reached. Open, the same text is printed in
+  // full below, so the line steps aside rather than saying it twice.
+  const headline = whatChanged ? (
+    whatChanged
+  ) : goal ? (
+    <>
+      <span className="text-muted-foreground">Goal:</span> {goal}
+      {session.goal_achieved != null && (
+        <span className="text-muted-foreground">
+          {session.goal_achieved ? " — reached" : " — not reached"}
         </span>
+      )}
+    </>
+  ) : null;
+
+  const summary = (
+    <div className="min-w-0 flex-1">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+        <span className="font-medium tabular-nums text-muted-foreground">
+          {session.started_at
+            ? format(new Date(session.started_at), "MMM d, yyyy · HH:mm")
+            : "Unknown date"}
+        </span>
+        <span className="flex items-center gap-1 font-semibold tabular-nums">
+          <AudioLines className="h-3.5 w-3.5 text-muted-foreground" />
+          {formatDuration(sessionSeconds(session))}
+        </span>
+        {outputs.length > 0 && (
+          // What the sitting left behind, said as fact: a bounce arrived while
+          // it ran or right after. It says nothing about how good it is.
+          <span className="flex min-w-0 items-center gap-1 text-muted-foreground">
+            <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden />
+            <span className="sr-only">Bounced: </span>
+            <span className="min-w-0 truncate">{outputs.join(", ")}</span>
+          </span>
+        )}
+      </div>
+      {headline && (
+        <p className="mt-1 line-clamp-1 wrap-anywhere text-xs text-foreground group-open:hidden">
+          {headline}
+        </p>
       )}
     </div>
   );
@@ -529,7 +561,24 @@ function SessionEntry({
         </div>
       )}
 
+      {whatChanged && (
+        <p className="mt-2 wrap-anywhere whitespace-pre-line text-xs text-muted-foreground">
+          <span className="font-medium text-foreground">What changed:</span>{" "}
+          {whatChanged}
+        </p>
+      )}
+
       <SessionGoal goal={session.goal} achieved={session.goal_achieved} className="mt-2" />
+
+      {nextAction && (
+        // The next action as it was written at the end of this sitting. The
+        // live one is the top of the task list; this is the record of what
+        // the hand-off said, which is why it is worded in the past.
+        <p className="mt-2 wrap-anywhere text-xs text-muted-foreground">
+          <span className="font-medium text-foreground">Left as next:</span>{" "}
+          {nextAction}
+        </p>
+      )}
 
       {session.notes_md && (
         // The shared renderer, sized down for a log row: the `prose` classes

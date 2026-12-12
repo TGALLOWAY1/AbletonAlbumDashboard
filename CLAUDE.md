@@ -45,6 +45,14 @@ Run `pnpm typecheck && pnpm lint && pnpm test` before committing.
   arrow keys) and `reorderTrackTodos` writes an explicit 0..n-1. The list-shaped
   move helpers live in `src/lib/task-order.ts` so the drag and keyboard paths
   cannot drift.
+- **Deleting a task is held for five seconds, with Undo on the toast.** The
+  row is hidden and `deleteTrackTodo` is not sent until the hold runs out
+  (`createHoldQueue`, `src/lib/hold-queue.ts`). Held, not deleted and
+  re-created: Undo then gives back the same row — its id, its place in the
+  order, and the observations and section that point at it (a deleted task
+  hands its observations back as open; a new row would not get them). The
+  hold is a promise already made, so an unmount or a hidden page *sends*
+  what is still held rather than dropping it.
 - **Every finishing-step row opens its own notes.** The label, date and
   chevron on a `TrackFinishingSteps` row are one link to
   `/tracks/[id]/finishing/[stepKey]` (`?variation=<id>` for a variation's run);
@@ -61,7 +69,12 @@ Run `pnpm typecheck && pnpm lint && pnpm test` before committing.
   `MarkdownBody` (`src/components/markdown-body.tsx`), shared with resources.
 - Bounces, logged sessions and completed tasks are one timeline
   (`src/components/track/track-log-pane.tsx`) — they all answer "what happened to
-  this track", so they are not three sections.
+  this track", so they are not three sections. A session's closed row prints
+  one line of what it did — what changed (`sessions.improved`), or failing
+  that the goal and whether it was reached — and its detail adds the
+  hand-off's next action (`handoff_next`, "Left as next": a record of what
+  was said then, not the live task list). A row that says only when and how
+  long is a row for a session that recorded nothing else.
 - **The dashboard (`src/app/page.tsx`) is a grid of widgets the user arranges**
   — see "Dashboard widgets" below. It is still a single responsive surface
   with no user-agent sniffing and no separate mobile route: the same markup is
@@ -194,6 +207,39 @@ Run `pnpm typecheck && pnpm lint && pnpm test` before committing.
   so "no stored next action" still holds — and appends a `track_estimates`
   row only if the figure changed. Those two follow-ups cannot fail the save:
   they come back as `warnings` and are toasted.
+- **The wrap-up is three questions and Save; the rest is behind "Add
+  detail".** `/focus/log` (`session-log-page.tsx`) asks whether the goal was
+  reached, what changed and what comes next. The activity time-split, the two
+  ratings and the extra note are optional and sit in one disclosure whose
+  open state is remembered per browser (read through
+  `useSyncExternalStore`, like `useTemplateValues`). Notes typed while the
+  timer ran are carried in, once (`carrySessionNotes` in
+  `src/lib/handoff.ts`): into "What changed" for a session on a song, into
+  the session's note when there is no song or they are too long for that
+  column. They are read off the session until the field is edited, not
+  copied at mount — a hard reload restores the session after the page's
+  first render.
+- **Start, Stop and Save are a bar pinned above the phone's bottom nav**
+  (`APP_CHROME.phoneActionBar`, on the focus runner's controls and the
+  wrap-up's Save). `max-md:` only — it is placed against the viewport and
+  the nav it clears exists below `md:`; from there up the same element is in
+  the flow, so there is one Start button, not two. The element carries
+  `data-phone-bar`, and `globals.css` lifts the toast region above any page
+  that has one (`body:has([data-phone-bar])`). Write that offset as one
+  length: as a sum of two `rem` terms beside the `env()`, the dev server's
+  CSS step dropped the whole rule without a word.
+- On a phone the runner's plan opens as its conclusion (kind, length,
+  objective) with the controls behind "Change"; the wide arrangement always
+  shows all of it. Same elements, hidden rather than duplicated.
+- **"Resume production" starts the session.** The Current Track card links
+  with `focusHref(id, { start: true })` (`?start=1`). The runner reads the
+  flag from the live URL once the provider has restored any stored session
+  (`ctx.isHydrated` — starting earlier would overwrite a running one),
+  removes it with `history.replaceState` *before* starting, and toasts a
+  Cancel. It must not become a prop from the server page: the router
+  restores that page's rendered copy on Back, flag and all. Only that button
+  carries the flag — a quick action still opens the runner planned and
+  waits for Start.
 - **The dashboard toolbar is one row.** On a phone every line above the
   first widget decides what makes the first screen, so the row is the layout
   name (which is the switcher) and three buttons that drop their labels below
@@ -1005,7 +1051,7 @@ exception).
   `NavigationTracker` treats a `popstate` as a step through history
   (`settlePop`), so the phone's own back gesture keeps the stack honest.
 - Server actions that mutate track-level data must call `revalidateTrackSurfaces(trackId)` from `src/lib/revalidate-track.ts`, which revalidates **both** route shapes plus the dashboard/focus/session surfaces. Do not hand-roll `revalidatePath` lists.
-- User-facing errors in client components go through `useToast()` (`src/components/toast.tsx`, provider mounted in the root layout) — never `window.alert()`. Toasts sit above dialogs (`z-[100]`): most validation errors are raised from inside one, and under the dialog's backdrop the action just looked like it did nothing. Write the message for the person — a schema's messages are user copy (see the widget registry), never a raw Zod string.
+- User-facing errors in client components go through `useToast()` (`src/components/toast.tsx`, provider mounted in the root layout) — never `window.alert()`. `toast(message, { action, duration })` puts one button on the toast ("Undo", "Cancel"); pressing it runs the action and dismisses the toast, and timing out runs nothing. Toasts sit above dialogs (`z-[100]`): most validation errors are raised from inside one, and under the dialog's backdrop the action just looked like it did nothing. Write the message for the person — a schema's messages are user copy (see the widget registry), never a raw Zod string.
 - Optimistic UI uses React 19's `useOptimistic` (see `TrackTodoList`).
 - Persistent chrome (sidebar, mobile header, mobile bottom nav, library
   mini-player) is pinned with `position: fixed`, **never** `sticky`, and its
