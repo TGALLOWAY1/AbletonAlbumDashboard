@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition, type ReactNode } from "react";
+import { useState, useTransition } from "react";
+import { MessageSquare } from "lucide-react";
 import {
   Dialog,
   DialogClose,
@@ -16,16 +17,24 @@ import { Textarea } from "@/components/ui/textarea";
 import { updateNotes } from "@/app/actions/tracks";
 import { useToast } from "@/components/toast";
 
+/**
+ * The Notes cell of a track card's action row, and the dialog it opens.
+ *
+ * Renders its own trigger rather than taking one as `children`: the card is
+ * a server component, and an element handed from one into Radix's `asChild`
+ * Slot is not there yet when the dev server renders the page to HTML, so the
+ * button was missing from it and hydration failed. See `TrackActionsMenu`.
+ */
 export function AddNoteDialog({
   trackId,
   trackName,
   currentNotes,
-  children,
+  triggerClassName,
 }: {
   trackId: string;
   trackName: string;
   currentNotes: string;
-  children: ReactNode;
+  triggerClassName?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [value, setValue] = useState(currentNotes);
@@ -50,7 +59,12 @@ export function AddNoteDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogTrigger asChild>{children}</DialogTrigger>
+      <DialogTrigger asChild>
+        <button type="button" className={triggerClassName}>
+          <MessageSquare className="h-5 w-5" />
+          <span>Notes</span>
+        </button>
+      </DialogTrigger>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Notes — {trackName}</DialogTitle>

@@ -1,13 +1,13 @@
 import Link from "next/link";
 import { TrackEffort } from "@/components/track-effort";
-import { ChevronRight, MoreVertical, Play } from "lucide-react";
+import { ChevronRight, Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { TrackActionsMenu } from "@/components/track-actions-menu";
 import { Card } from "@/components/ui/card";
 import { TrackCard } from "@/components/track-card";
 import { SunoStatusToggle } from "@/components/suno-status-toggle";
 import {
   SunoChip,
-  TrackActionsMenu,
   TrackCover,
   TrackStatusBadge,
   TrackTagChips,
@@ -132,16 +132,9 @@ function MediumRow({ track }: { track: TrackWithDetails }) {
         </Link>
       </Button>
 
-      <TrackActionsMenu track={track}>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="h-8 w-8 shrink-0"
-          aria-label="Track actions"
-        >
-          <MoreVertical className="h-4 w-4" />
-        </Button>
-      </TrackActionsMenu>
+      <TrackActionsMenu
+        track={{ id: track.id, name: track.name, status: track.status }}
+      />
     </Card>
   );
 }

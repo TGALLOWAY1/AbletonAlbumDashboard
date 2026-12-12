@@ -3,7 +3,6 @@ import { format } from "date-fns";
 import {
   CheckCircle2,
   Clock,
-  MessageSquare,
   Pencil,
   Play,
 } from "lucide-react";
@@ -150,12 +149,8 @@ function MobileTrackCardActions({ track }: { track: TrackWithDetails }) {
         trackId={track.id}
         trackName={track.name}
         currentNotes={track.notes}
-      >
-        <button type="button" className={cn(cell, "text-foreground")}>
-          <MessageSquare className="h-5 w-5" />
-          <span>Notes</span>
-        </button>
-      </AddNoteDialog>
+        triggerClassName={cn(cell, "text-foreground")}
+      />
 
       <Link
         href={`/tracks/${track.id}?tab=history#history`}

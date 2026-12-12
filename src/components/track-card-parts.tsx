@@ -1,4 +1,3 @@
-import Link from "next/link";
 import {
   AudioLines,
   CalendarDays,
@@ -7,16 +6,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { CoverArt } from "@/components/cover-art";
-import { TrackCardActions } from "@/components/track-card-actions";
-import { DeleteTrackMenuItem } from "@/components/delete-track-menu-item";
 import { sunoBadgeLabel } from "@/lib/suno";
 import { STATUS_LABELS } from "@/lib/track-filters";
 import type { SessionStats } from "@/lib/data/sessions";
@@ -312,32 +302,5 @@ export function NextAction({ description }: { description?: string }) {
         <p className="mt-1 text-sm text-muted-foreground">No next action set</p>
       )}
     </div>
-  );
-}
-
-/** The per-track overflow menu. `children` is the trigger element. */
-export function TrackActionsMenu({
-  track,
-  children,
-}: {
-  track: Pick<TrackWithDetails, "id" | "name" | "status">;
-  children: React.ReactNode;
-}) {
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>{children}</DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        <DropdownMenuItem asChild>
-          <Link href={`/tracks/${track.id}`}>Open detail</Link>
-        </DropdownMenuItem>
-        <DropdownMenuItem asChild>
-          <Link href={`/tracks/${track.id}/edit`}>Edit metadata</Link>
-        </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <TrackCardActions trackId={track.id} status={track.status} />
-        <DropdownMenuSeparator />
-        <DeleteTrackMenuItem trackId={track.id} trackName={track.name} />
-      </DropdownMenuContent>
-    </DropdownMenu>
   );
 }
