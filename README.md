@@ -51,18 +51,61 @@ open first.
 
 ```bash
 npm install
-cp .env.local.example .env.local
+cp .env.example .env.local
 # Fill in the Supabase URL + anon key from your project's API settings
 npm run dev
 ```
 
-Required environment variables (see `.env.local.example`):
+Required environment variables (see `.env.example`):
 
 | Var | Notes |
 |---|---|
 | `NEXT_PUBLIC_SUPABASE_URL` | Project URL |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Project anon/publishable key |
 | `NEXT_PUBLIC_OWNER_ID` | Any UUID — single-user V1 marker |
+| `SUPABASE_SERVICE_ROLE_KEY` | Server-only secret; the server reads and writes with it |
+| `OWNER_EMAIL` | Optional. Turns the sign-in gate on — see below |
+
+## Sign-in
+
+The app is one person's studio, and out of the box **it has no lock**: anyone
+with the address can read and edit everything. Sign-in is built in and turns
+on the moment `OWNER_EMAIL` is set. It is off until then on purpose — a build
+that locked the door on deploy would lock you out too, before you had an
+account.
+
+To turn it on:
+
+1. **Create your account.** Supabase Dashboard → Authentication → Users → Add
+   user. Give it your email and a password (tick "Auto Confirm User").
+2. **Close sign-ups.** Authentication → Sign In / Providers → turn off "Allow
+   new users to sign up". The app only ever lets one address in, but there is
+   no reason to let strangers create accounts in your project.
+3. **Set `OWNER_EMAIL`** to that email in your host's environment variables
+   (Vercel → Project Settings → Environment Variables, Production *and*
+   Preview) and redeploy. Locally, add it to `.env.local`.
+
+The next visit asks for the password. Settings → Account shows who is signed
+in and has Sign out; until the variable is set, the same card says the app is
+open and lists these steps.
+
+How it works, in one paragraph: `src/proxy.ts` (Next 16's name for middleware
+— code that runs before every page and action) checks each request for a
+Supabase session belonging to `OWNER_EMAIL`, sends anyone else to `/login`,
+and stamps what it lets through. The server's database client refuses to run a
+query for a request without that stamp, so a route that somehow slipped past
+the proxy would get nothing rather than everything. The data layer itself is
+unchanged: the server still reads and writes with the service-role key under
+`NEXT_PUBLIC_OWNER_ID`.
+
+Forgot the password? Reset it from the same Users screen in Supabase. To turn
+the gate off again, remove `OWNER_EMAIL` and redeploy.
+
+**Not locked yet: uploaded files.** Covers, bounces and PDFs live in Supabase
+Storage buckets whose rules still accept the public key, as they did before
+sign-in existed. Closing those to everyone but you is a migration that must
+only be applied *after* you are signed in on every device (applied first, it
+would break uploads), so it ships separately.
 
 ## Database
 
@@ -176,8 +219,10 @@ npm run typecheck   # tsc --noEmit
 
 1. Push this repo to GitHub.
 2. Import into Vercel.
-3. Add the three env vars above in Project Settings → Environment Variables.
+3. Add the env vars above in Project Settings → Environment Variables.
 4. Deploy.
+5. Turn sign-in on (see "Sign-in" above) before sharing the address with
+   anyone — or putting anything in it you would mind a stranger reading.
 
 ## Project structure
 
@@ -211,5 +256,6 @@ supabase/
 ## Out of scope (intentional)
 
 The PRD's §9 "Future Features" list is deferred: AI suggestions, Ableton
-project integration, collaboration, smart pattern detection. Add real auth
-before exposing this beyond a single user.
+project integration, collaboration, smart pattern detection. Sign-in is for
+one owner; accounts for more than one person would mean replacing `OWNER_ID`
+with the signed-in user's id throughout and writing real row-level policies.
