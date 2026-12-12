@@ -8,6 +8,7 @@ import { FocusSessionProvider } from "@/components/focus-session-provider";
 import { FloatingFocusBar } from "@/components/floating-focus-bar";
 import { NavigationTracker } from "@/components/navigation-tracker";
 import { ToastProvider } from "@/components/toast";
+import { getAccess } from "@/lib/auth/access";
 import { APP_CHROME } from "@/lib/layout-chrome";
 import { cn } from "@/lib/utils";
 
@@ -30,6 +31,8 @@ export const metadata: Metadata = {
   description: "Five tracks. One focus. Finish them.",
   applicationName: "Finish Five",
   manifest: "/manifest.webmanifest",
+  // One person's studio, behind a sign-in. Nothing here is for a search index.
+  robots: { index: false, follow: false },
   openGraph: {
     title: "Finish Five",
     description: "Five tracks. One focus. Finish them.",
@@ -53,11 +56,16 @@ export const viewport: Viewport = {
 // time without DB credentials.
 export const dynamic = "force-dynamic";
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  // A visitor who has not signed in gets the page and nothing around it. The
+  // sidebar prints the current track and the week's figures on every page —
+  // including the login page, if it were drawn there.
+  const locked = (await getAccess()) === "locked";
+
   return (
     <html
       lang="en"
@@ -65,21 +73,26 @@ export default function RootLayout({
     >
       <body className="min-h-full">
         <ToastProvider>
-          <FocusSessionProvider>
-            {/* Sidebar, header and bottom nav are all `fixed`, so they sit
-                outside flow and the scrolling column reserves their space via
-                APP_CHROME.contentColumn / .mainPadding. See lib/layout-chrome. */}
-            <Sidebar />
-            <div className={cn(APP_CHROME.contentColumn, "flex flex-col")}>
-              <MobileHeader />
-              <main className={cn("flex-1", APP_CHROME.mainPadding)}>
-                {children}
-              </main>
-            </div>
-            <MobileBottomNav />
-            <FloatingFocusBar />
-            <NavigationTracker />
-          </FocusSessionProvider>
+          {locked ? (
+            <main>{children}</main>
+          ) : (
+            <FocusSessionProvider>
+              {/* Sidebar, header and bottom nav are all `fixed`, so they sit
+                  outside flow and the scrolling column reserves their space
+                  via APP_CHROME.contentColumn / .mainPadding. See
+                  lib/layout-chrome. */}
+              <Sidebar />
+              <div className={cn(APP_CHROME.contentColumn, "flex flex-col")}>
+                <MobileHeader />
+                <main className={cn("flex-1", APP_CHROME.mainPadding)}>
+                  {children}
+                </main>
+              </div>
+              <MobileBottomNav />
+              <FloatingFocusBar />
+              <NavigationTracker />
+            </FocusSessionProvider>
+          )}
         </ToastProvider>
       </body>
     </html>

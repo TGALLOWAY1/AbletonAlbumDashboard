@@ -1,6 +1,13 @@
 "use client";
 
-import { useId, useOptimistic, useRef, useState, useTransition } from "react";
+import {
+  useEffect,
+  useId,
+  useOptimistic,
+  useRef,
+  useState,
+  useTransition,
+} from "react";
 import { Check, GripVertical, Plus, SlidersHorizontal, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,6 +21,7 @@ import {
   updateTrackTodoDetails,
 } from "@/app/actions/track-todos";
 import { useToast } from "@/components/toast";
+import { createHoldQueue } from "@/lib/hold-queue";
 import { applyOrder, moveItemTo } from "@/lib/task-order";
 import {
   MAX_ESTIMATE_MINUTES,
@@ -224,6 +232,17 @@ const SIZING: Record<Variant, Sizing> = {
   },
 };
 
+const EMPTY_IDS: ReadonlySet<string> = new Set();
+
+/** How long a deleted task can still be brought back. Also the toast's life. */
+const UNDO_DELETE_MS = 5000;
+
+/** A task's name, cut to fit a toast. */
+function shorten(text: string, max = 40): string {
+  const clean = text.trim();
+  return clean.length <= max ? clean : `${clean.slice(0, max - 1).trimEnd()}…`;
+}
+
 /**
  * A task list, for a track or for the studio.
  *
@@ -268,11 +287,26 @@ export function TrackTodoList({
   const working = list === "open";
   // Studio tasks belong to no song, so they have no stage to be at.
   const showStage = trackId != null;
-  const [optimistic, applyOptimistic] = useOptimistic<TodoItem[], Action>(
+  const [optimisticAll, applyOptimistic] = useOptimistic<TodoItem[], Action>(
     initial,
     reducer,
   );
   const [, startTransition] = useTransition();
+
+  // A deleted task is *held* for a few seconds before the delete is sent, and
+  // the toast that announces it carries Undo. Holding — rather than deleting
+  // and re-creating on Undo — is what makes Undo exact: the row keeps its id,
+  // its place in the order, and the observations and section that point at
+  // it (a deleted task hands its observations back as open, and a re-created
+  // one would not get them back). `heldIds` hides the rows; the queue
+  // (`src/lib/hold-queue.ts`) owns the timers, so a re-render never restarts
+  // one.
+  const [heldIds, setHeldIds] = useState<ReadonlySet<string>>(EMPTY_IDS);
+  const [held] = useState(() => createHoldQueue(UNDO_DELETE_MS));
+  const optimistic =
+    heldIds.size === 0
+      ? optimisticAll
+      : optimisticAll.filter((t) => !heldIds.has(t.id));
   const [draft, setDraft] = useState("");
   const [details, setDetails] = useState<DetailsDraft>(EMPTY_DETAILS);
   const [detailsOpen, setDetailsOpen] = useState(false);
@@ -451,17 +485,69 @@ export function TrackTodoList({
     });
   };
 
-  const onDelete = (item: TodoItem) => {
-    if (item._temp) return;
+  const release = (id: string) => {
+    setHeldIds((prev) => {
+      if (!prev.has(id)) return prev;
+      const next = new Set(prev);
+      next.delete(id);
+      return next;
+    });
+  };
+
+  /** The hold ran out: send the delete. */
+  const sendDelete = (id: string) => {
     startTransition(async () => {
-      applyOptimistic({ kind: "delete", id: item.id });
+      // The optimistic removal takes over from the hold: `release` is a
+      // transition update, so it lands when the action settles — by which
+      // time the refreshed list no longer has the row, or the delete failed
+      // and the row is rightly back.
+      applyOptimistic({ kind: "delete", id });
+      release(id);
       try {
-        await deleteTrackTodo(item.id, trackId);
+        await deleteTrackTodo(id, trackId);
       } catch (e) {
         toast((e as Error).message);
       }
     });
   };
+
+  const onDelete = (item: TodoItem) => {
+    if (item._temp || held.has(item.id)) return;
+    const id = item.id;
+    setHeldIds((prev) => new Set(prev).add(id));
+    held.hold(id, () => sendDelete(id));
+    toast(`Deleted “${shorten(item.description)}”`, {
+      duration: UNDO_DELETE_MS,
+      action: {
+        label: "Undo",
+        // False when the delete was already sent: the toast can outlive the
+        // hold by a frame, and then there is nothing to bring back.
+        onClick: () => {
+          if (held.cancel(id)) release(id);
+        },
+      },
+    });
+  };
+
+  // A held delete is a promise already made to the person, so leaving does
+  // not cancel it: when the list unmounts (a route change, a widget tab) or
+  // the page is hidden (the phone is locked, the app switched away from —
+  // after which a timer may never fire), whatever is still held is sent.
+  useEffect(() => {
+    // No transition and no toast: there may be no list left to show either.
+    const flush = () =>
+      held.flush((id) => {
+        deleteTrackTodo(id, trackId).catch(() => {});
+      });
+    const onHide = () => {
+      if (document.visibilityState === "hidden") flush();
+    };
+    document.addEventListener("visibilitychange", onHide);
+    return () => {
+      document.removeEventListener("visibilitychange", onHide);
+      flush();
+    };
+  }, [held, trackId]);
 
   const openCount = optimistic.filter((t) => t.completed_at == null).length;
   // Null until something is actually estimated — an unestimated list says

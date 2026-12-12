@@ -45,6 +45,14 @@ Run `pnpm typecheck && pnpm lint && pnpm test` before committing.
   arrow keys) and `reorderTrackTodos` writes an explicit 0..n-1. The list-shaped
   move helpers live in `src/lib/task-order.ts` so the drag and keyboard paths
   cannot drift.
+- **Deleting a task is held for five seconds, with Undo on the toast.** The
+  row is hidden and `deleteTrackTodo` is not sent until the hold runs out
+  (`createHoldQueue`, `src/lib/hold-queue.ts`). Held, not deleted and
+  re-created: Undo then gives back the same row — its id, its place in the
+  order, and the observations and section that point at it (a deleted task
+  hands its observations back as open; a new row would not get them). The
+  hold is a promise already made, so an unmount or a hidden page *sends*
+  what is still held rather than dropping it.
 - **Every finishing-step row opens its own notes.** The label, date and
   chevron on a `TrackFinishingSteps` row are one link to
   `/tracks/[id]/finishing/[stepKey]` (`?variation=<id>` for a variation's run);
@@ -61,7 +69,12 @@ Run `pnpm typecheck && pnpm lint && pnpm test` before committing.
   `MarkdownBody` (`src/components/markdown-body.tsx`), shared with resources.
 - Bounces, logged sessions and completed tasks are one timeline
   (`src/components/track/track-log-pane.tsx`) — they all answer "what happened to
-  this track", so they are not three sections.
+  this track", so they are not three sections. A session's closed row prints
+  one line of what it did — what changed (`sessions.improved`), or failing
+  that the goal and whether it was reached — and its detail adds the
+  hand-off's next action (`handoff_next`, "Left as next": a record of what
+  was said then, not the live task list). A row that says only when and how
+  long is a row for a session that recorded nothing else.
 - **The dashboard (`src/app/page.tsx`) is a grid of widgets the user arranges**
   — see "Dashboard widgets" below. It is still a single responsive surface
   with no user-agent sniffing and no separate mobile route: the same markup is
@@ -194,6 +207,39 @@ Run `pnpm typecheck && pnpm lint && pnpm test` before committing.
   so "no stored next action" still holds — and appends a `track_estimates`
   row only if the figure changed. Those two follow-ups cannot fail the save:
   they come back as `warnings` and are toasted.
+- **The wrap-up is three questions and Save; the rest is behind "Add
+  detail".** `/focus/log` (`session-log-page.tsx`) asks whether the goal was
+  reached, what changed and what comes next. The activity time-split, the two
+  ratings and the extra note are optional and sit in one disclosure whose
+  open state is remembered per browser (read through
+  `useSyncExternalStore`, like `useTemplateValues`). Notes typed while the
+  timer ran are carried in, once (`carrySessionNotes` in
+  `src/lib/handoff.ts`): into "What changed" for a session on a song, into
+  the session's note when there is no song or they are too long for that
+  column. They are read off the session until the field is edited, not
+  copied at mount — a hard reload restores the session after the page's
+  first render.
+- **Start, Stop and Save are a bar pinned above the phone's bottom nav**
+  (`APP_CHROME.phoneActionBar`, on the focus runner's controls and the
+  wrap-up's Save). `max-md:` only — it is placed against the viewport and
+  the nav it clears exists below `md:`; from there up the same element is in
+  the flow, so there is one Start button, not two. The element carries
+  `data-phone-bar`, and `globals.css` lifts the toast region above any page
+  that has one (`body:has([data-phone-bar])`). Write that offset as one
+  length: as a sum of two `rem` terms beside the `env()`, the dev server's
+  CSS step dropped the whole rule without a word.
+- On a phone the runner's plan opens as its conclusion (kind, length,
+  objective) with the controls behind "Change"; the wide arrangement always
+  shows all of it. Same elements, hidden rather than duplicated.
+- **"Resume production" starts the session.** The Current Track card links
+  with `focusHref(id, { start: true })` (`?start=1`). The runner reads the
+  flag from the live URL once the provider has restored any stored session
+  (`ctx.isHydrated` — starting earlier would overwrite a running one),
+  removes it with `history.replaceState` *before* starting, and toasts a
+  Cancel. It must not become a prop from the server page: the router
+  restores that page's rendered copy on Back, flag and all. Only that button
+  carries the flag — a quick action still opens the runner planned and
+  waits for Start.
 - **The dashboard toolbar is one row.** On a phone every line above the
   first widget decides what makes the first screen, so the row is the layout
   name (which is the switcher) and three buttons that drop their labels below
@@ -825,6 +871,72 @@ redefines the theme's colour variables on its own root so the shared
 - The PNG export is drawn on a canvas from the same two view models
   (`export-image.ts`), not captured from the DOM.
 
+## Sign-in gate
+
+One owner, one account, and a lock that is off until it is configured.
+
+- **The gate is off until `OWNER_EMAIL` is set, and fails closed once it is.**
+  Unset means the app is as public as it always was — a build that locked the
+  door on merge would lock its owner out before an account existed — and
+  Settings → Account says so in plain words with the steps to fix it. Set, a
+  request gets in only with a verified Supabase session whose email is that
+  address; a session that cannot be checked (auth unreachable, env missing) is
+  not let in. It is an allowlist of one, not "any signed-in user": a Supabase
+  project accepts sign-ups from anyone holding the anon key unless that is
+  turned off in its dashboard.
+- **`src/proxy.ts` is the gate** (Next 16's name for middleware). The rules are
+  pure functions in `src/lib/auth/config.ts` — who the owner is, which paths
+  are public, where `next` may point (`safeNextPath`: this site only). The
+  matcher covers everything but `_next/static` and `_next/image`, and must stay
+  a string literal for Next to read at build time. **Never add a page path to
+  its exclusions**: a server action is a POST to the page it is used on, so an
+  excluded path's actions run unchecked. A new public path goes in
+  `PUBLIC_PATHS` instead, and must read no data.
+- **The proxy stamps what it lets in; the data client checks the stamp.** The
+  stamp (`src/lib/auth/stamp.ts`) is an HMAC keyed with the service-role key,
+  sent on in a request header the proxy always overwrites — so a browser can
+  neither forge it nor smuggle one through. `getAccess()` reads it back
+  (`open` / `owner` / `locked`, never throws, no network), and
+  `getServerSupabase()` answers every query from a `locked` request with a 401
+  before it leaves the server. That second check is why a matcher mistake
+  costs a broken page rather than the whole database. It *returns a Response*
+  rather than throwing: postgrest-js treats a thrown fetch as a dropped
+  connection and retries a read three times over seven seconds.
+- **Two server clients, never mixed.** `getServerSupabase()` is the data
+  client: service-role key, no cookies, used by every fetcher and action.
+  `getSessionSupabase()` (`src/lib/supabase/session.ts`) holds the anon key and
+  the session cookie and is used by exactly two actions, `signIn` and
+  `signOut` (`src/app/actions/auth.ts`). No query runs with a visitor's
+  permissions and no fetcher handles a cookie.
+- **A signed-out visitor is shown no data.** The root layout renders bare
+  `{children}` when `getAccess()` is `locked` — the sidebar prints the current
+  track and the week's figures on every page, the login page included if it
+  were drawn there — and `/login` imports no fetcher. `signIn` and `signOut`
+  call `revalidatePath("/", "layout")` before redirecting, because the layout
+  is shared between `/login` and the app and would otherwise keep whichever
+  side of that branch it drew first.
+- **Signing out does not wait for Supabase's permission.** auth-js removes the
+  session cookie only after the Auth server confirms the logout, so a dropped
+  connection or a 5xx would leave it in place and the proxy would let the
+  "signed-out" owner straight back in. `forgetSession` deletes the session
+  cookies itself (`isSessionCookieName`) whatever that call returned.
+- **A refused server action is told so in words.** From a tab that outlived
+  its session the proxy answers 401 with `Content-Type: text/plain` — exactly
+  that, no charset — because Next shows the body of such a response as the
+  action's error message and the app's toasts print it. It is not redirected:
+  bouncing the tab to `/login` would discard whatever was typed into it.
+- **The session cookie is not `httpOnly`**, deliberately: uploads go from the
+  browser straight to Storage, and `getBrowserSupabase()` (`createBrowserClient`)
+  has to present the session itself. It is `secure` in production builds
+  (`SESSION_COOKIE_OPTIONS`, shared by all three clients so they agree).
+- **Storage is not locked yet.** The buckets' policies still grant `anon`
+  (0003, 0004, 0011, 0020). The migration that narrows them to the owner must
+  be applied only after the gate is live and every device is signed in —
+  applied first, every upload fails — so it is its own PR, not this one's.
+- `auth-gate.test.ts` covers the rules, the stamp, the proxy's decisions
+  (with Supabase Auth mocked), the matcher's coverage and the data client's
+  refusal.
+
 ## Feature parity rule (desktop ↔ mobile)
 
 **Any track-level user-facing feature on `/tracks/[id]` must also work on `/m/[trackId]`, and vice versa.** Add it to both pages in the same PR.
@@ -939,7 +1051,7 @@ exception).
   `NavigationTracker` treats a `popstate` as a step through history
   (`settlePop`), so the phone's own back gesture keeps the stack honest.
 - Server actions that mutate track-level data must call `revalidateTrackSurfaces(trackId)` from `src/lib/revalidate-track.ts`, which revalidates **both** route shapes plus the dashboard/focus/session surfaces. Do not hand-roll `revalidatePath` lists.
-- User-facing errors in client components go through `useToast()` (`src/components/toast.tsx`, provider mounted in the root layout) — never `window.alert()`. Toasts sit above dialogs (`z-[100]`): most validation errors are raised from inside one, and under the dialog's backdrop the action just looked like it did nothing. Write the message for the person — a schema's messages are user copy (see the widget registry), never a raw Zod string.
+- User-facing errors in client components go through `useToast()` (`src/components/toast.tsx`, provider mounted in the root layout) — never `window.alert()`. `toast(message, { action, duration })` puts one button on the toast ("Undo", "Cancel"); pressing it runs the action and dismisses the toast, and timing out runs nothing. Toasts sit above dialogs (`z-[100]`): most validation errors are raised from inside one, and under the dialog's backdrop the action just looked like it did nothing. Write the message for the person — a schema's messages are user copy (see the widget registry), never a raw Zod string.
 - Optimistic UI uses React 19's `useOptimistic` (see `TrackTodoList`).
 - Persistent chrome (sidebar, mobile header, mobile bottom nav, library
   mini-player) is pinned with `position: fixed`, **never** `sticky`, and its

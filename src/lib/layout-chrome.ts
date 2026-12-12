@@ -55,6 +55,18 @@ export const APP_CHROME = {
   libraryMiniPlayer:
     "fixed inset-x-0 z-40 bottom-[calc(3.75rem+env(safe-area-inset-bottom))] md:bottom-0 md:left-64",
   /**
+   * A page's own primary action on a phone — Start and Stop on the focus
+   * runner, Save on the session wrap-up: a bar pinned above the bottom nav,
+   * so the one thing the page is for is never a scroll away. Below `md:`
+   * only, because that is where the bottom nav it clears exists (and where
+   * `inset-x-0` does not run under the sidebar); from `md:` up the element
+   * carrying these classes is in the flow, wherever its page puts it. The
+   * element also carries `data-phone-bar`, which `globals.css` uses to lift
+   * toasts clear of it.
+   */
+  phoneActionBar:
+    "max-md:fixed max-md:inset-x-0 max-md:bottom-[calc(3.75rem+env(safe-area-inset-bottom))] max-md:z-20 max-md:border-t max-md:border-border max-md:bg-surface/95 max-md:px-4 max-md:py-3 max-md:shadow-[0_-4px_16px_#00000005] max-md:backdrop-blur",
+  /**
    * The scrolling column beside the fixed sidebar. `md:pl-64` reserves the
    * sidebar's width now that it no longer takes up space in flow.
    */
@@ -77,4 +89,6 @@ export const CHROME_SOURCE_FILES = [
   "src/components/mobile/mobile-header.tsx",
   "src/components/mobile/bottom-nav.tsx",
   "src/components/library/library-mini-player.tsx",
+  "src/components/focus-runner.tsx",
+  "src/components/focus/session-log-page.tsx",
 ] as const;
