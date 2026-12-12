@@ -2,7 +2,7 @@
 
 import { useMemo, useOptimistic, useRef, useState, useTransition } from "react";
 import { format } from "date-fns";
-import ReactMarkdown from "react-markdown";
+import { MarkdownBody } from "@/components/markdown-body";
 import {
   ArrowRight,
   AudioLines,
@@ -532,9 +532,11 @@ function SessionEntry({
       <SessionGoal goal={session.goal} achieved={session.goal_achieved} className="mt-2" />
 
       {session.notes_md && (
-        <div className="prose prose-sm mt-2 max-w-none text-xs text-muted-foreground [&_p]:my-0.5 [&_strong]:text-foreground">
-          <ReactMarkdown>{session.notes_md}</ReactMarkdown>
-        </div>
+        // The shared renderer, sized down for a log row: the `prose` classes
+        // this used did nothing without the typography plugin.
+        <MarkdownBody className="mt-2 text-xs text-muted-foreground [&_h1]:text-sm [&_h2]:text-sm [&_h3]:text-xs [&_li]:my-0.5 [&_p]:my-0.5 [&_strong]:text-foreground">
+          {session.notes_md}
+        </MarkdownBody>
       )}
 
       <StarterHistorySummary snapshot={session.starter_snapshot} output={session.starter_output} />

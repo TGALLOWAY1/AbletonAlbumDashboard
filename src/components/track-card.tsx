@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { format } from "date-fns";
-import { MoreVertical, Play } from "lucide-react";
+import { Play } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { TrackActionsMenu } from "@/components/track-actions-menu";
 import { TrackEffort } from "@/components/track-effort";
 import { CopyPathButton } from "@/components/copy-path-button";
 import { MobileTrackCard } from "@/components/mobile-track-card";
@@ -12,7 +13,6 @@ import {
   NextAction,
   SunoChip,
   TaskBar,
-  TrackActionsMenu,
   TrackCover,
   TrackStatusBadge,
   TrackTagChips,
@@ -114,16 +114,9 @@ export function TrackCard({
               )}
             </div>
           </div>
-          <TrackActionsMenu track={track}>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-8 w-8 shrink-0"
-              aria-label="Track actions"
-            >
-              <MoreVertical className="h-4 w-4" />
-            </Button>
-          </TrackActionsMenu>
+          <TrackActionsMenu
+            track={{ id: track.id, name: track.name, status: track.status }}
+          />
         </div>
       </Card>
     </>

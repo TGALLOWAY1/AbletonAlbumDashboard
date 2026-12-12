@@ -1,10 +1,8 @@
 import type { ReactNode } from "react";
 import { format } from "date-fns";
-import { MoreVertical } from "lucide-react";
 import { CopyPathButton } from "@/components/copy-path-button";
 import { SunoStatusToggle } from "@/components/suno-status-toggle";
-import { TrackActionsMenu } from "@/components/track-card-parts";
-import { Button } from "@/components/ui/button";
+import { TrackActionsMenu } from "@/components/track-actions-menu";
 import {
   PinnedTracksList,
   type PinnedTrackSummary,
@@ -75,16 +73,11 @@ export async function PinnedTracksWidget({
             <CopyPathButton path={track.als_file_path} size="sm" />
           </span>
         )}
-        <TrackActionsMenu track={track}>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-8 w-8 shrink-0 dash-stack:h-9 dash-stack:w-9"
-            aria-label={`Actions for ${track.name}`}
-          >
-            <MoreVertical className="h-4 w-4" aria-hidden />
-          </Button>
-        </TrackActionsMenu>
+        <TrackActionsMenu
+          track={{ id: track.id, name: track.name, status: track.status }}
+          triggerClassName="dash-stack:h-9 dash-stack:w-9"
+          triggerLabel={`Actions for ${track.name}`}
+        />
       </>
     );
   }

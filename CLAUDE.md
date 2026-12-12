@@ -893,6 +893,25 @@ exception).
 ## Conventions
 
 - Server components are the default; mark client components with `"use client"` only when they need state, refs, or browser APIs.
+- **A client component that opens from a trigger renders that trigger itself.**
+  `TrackActionsMenu`, `AddNoteDialog` and `AddResourceDialog` each draw their
+  own button and take only its classes or label as props. Passing the trigger
+  as `children` from a server component into Radix's `asChild` Slot leaves the
+  button out of the HTML the dev server renders, and hydration then fails and
+  redraws the whole list — on `/tracks` that was every row. A production
+  build happens to inline the element today, so it only showed in dev, where
+  a standing hydration error hides the next real one. Pass such a component
+  the fields it reads, not a whole `TrackWithDetails`: props cross to the
+  browser.
+- **An embed across two tables joined by more than one foreign key names the
+  key** (`tracks!track_versions_track_id_fkey!inner(…)`). PostgREST will not
+  choose between two relationships: the whole read fails with PGRST201.
+  Migration 0043 gave `tracks` a second link to `track_versions`
+  (`final_version_id`), and the bounce count written before it took the
+  Weekly Outcomes widget down in production. Nothing type-checks a select
+  string, so `ambiguous-embeds.test.ts` reads the migrations for such pairs
+  and every query in `src` for an unhinted embed across one — a new foreign
+  key that makes an old query ambiguous fails there, not on the dashboard.
 - **Root-layout chrome never throws on a read.** The sidebar's data panels
   (`SidebarFocusPanel`, `SidebarStats`) render inside `src/app/layout.tsx` on
   every page, including on phones where CSS merely hides them. A throw there

@@ -106,12 +106,22 @@ describe("form fields never make iOS zoom in", () => {
 describe("rendered notes never widen the page past a phone's screen", () => {
   // One pasted URL or code line in a note made the Notes tab ~700px wider
   // than the phone, and Safari zoomed the page out to fit it.
-  it.each(["src/components/markdown-body.tsx", "src/components/notes-editor.tsx"])(
-    "%s wraps long words and scrolls code blocks in place",
+  it("src/components/markdown-body.tsx wraps long words and scrolls code blocks in place", () => {
+    const src = code("src/components/markdown-body.tsx");
+    expect(src).toContain("wrap-anywhere");
+    expect(src).toContain("[&_pre]:overflow-x-auto");
+  });
+
+  // The track's Notes pane and a session's note in the track log used to
+  // style their own markdown; they now inherit both guards by rendering
+  // through `MarkdownBody`, so what is checked is that neither goes back to
+  // a bare `ReactMarkdown`.
+  it.each(["src/components/notes-editor.tsx", "src/components/track/track-log-pane.tsx"])(
+    "%s renders stored markdown through MarkdownBody",
     (file) => {
       const src = code(file);
-      expect(src).toContain("wrap-anywhere");
-      expect(src).toContain("[&_pre]:overflow-x-auto");
+      expect(src).toContain("<MarkdownBody");
+      expect(src).not.toContain("ReactMarkdown");
     },
   );
 });

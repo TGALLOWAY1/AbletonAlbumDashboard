@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { format } from "date-fns";
-import { MoreVertical, Play } from "lucide-react";
+import { Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { TrackActionsMenu } from "@/components/track-actions-menu";
 import { Card } from "@/components/ui/card";
 import { TrackEffort } from "@/components/track-effort";
 import { formatHoursRemaining } from "@/lib/estimates";
@@ -13,7 +14,6 @@ import {
   NextAction,
   SunoChip,
   TaskBar,
-  TrackActionsMenu,
   TrackCover,
   TrackStatusBadge,
   TrackTagChips,
@@ -125,16 +125,9 @@ function LargeTile({
               <TrackTagChips tags={track.tags} className="mt-1.5" />
             </div>
             <TrackEffort track={track} />
-            <TrackActionsMenu track={track}>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-8 w-8 shrink-0"
-                aria-label="Track actions"
-              >
-                <MoreVertical className="h-4 w-4" />
-              </Button>
-            </TrackActionsMenu>
+            <TrackActionsMenu
+              track={{ id: track.id, name: track.name, status: track.status }}
+            />
           </div>
 
           <MetaRow
@@ -190,16 +183,10 @@ function MediumTile({ track }: { track: TrackWithDetails }) {
               {track.name}
             </h3>
           </Link>
-          <TrackActionsMenu track={track}>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="-mr-1 -mt-1 h-7 w-7 shrink-0"
-              aria-label="Track actions"
-            >
-              <MoreVertical className="h-4 w-4" />
-            </Button>
-          </TrackActionsMenu>
+          <TrackActionsMenu
+            track={{ id: track.id, name: track.name, status: track.status }}
+            triggerClassName="-mr-1 -mt-1 h-7 w-7"
+          />
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">

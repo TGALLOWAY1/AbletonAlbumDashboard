@@ -1,13 +1,13 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import ReactMarkdown from "react-markdown";
 import { Pencil, Check } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { updateNotes } from "@/app/actions/tracks";
 import { useToast } from "@/components/toast";
+import { MarkdownBody } from "@/components/markdown-body";
 
 export function NotesEditor({
   trackId,
@@ -69,11 +69,11 @@ export function NotesEditor({
             No notes yet. Click Edit to add some.
           </p>
         ) : (
-          <div className="prose prose-invert prose-sm max-w-none text-foreground wrap-anywhere [&_a]:text-primary [&_code]:text-accent [&_h1,&_h2,&_h3]:text-foreground [&_li]:text-foreground [&_p]:text-foreground [&_pre]:overflow-x-auto [&_strong]:text-foreground">
-            {/* A pasted link wraps and a code line scrolls in place; either
-                used to widen the whole page past a phone's screen. */}
-            <ReactMarkdown>{value}</ReactMarkdown>
-          </div>
+          // Through `MarkdownBody` like every other stored markdown. This
+          // block used to carry `prose` classes, but the typography plugin was
+          // never installed, so they did nothing: a heading read as body text
+          // and a list lost its bullets.
+          <MarkdownBody>{value}</MarkdownBody>
         )}
       </CardContent>
     </Card>
