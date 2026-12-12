@@ -1,11 +1,13 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import {
   LOGIN_PATH,
   isAuthConfigured,
   isOwnerEmail,
+  isSessionCookieName,
   safeNextPath,
 } from "@/lib/auth/config";
 import { getSessionSupabase } from "@/lib/supabase/session";
@@ -67,7 +69,7 @@ export async function signIn(
     // The password was right, but for some other account in this Supabase
     // project. That is not a way in: end the session it just started.
     if (!isOwnerEmail(data.user?.email, process.env.OWNER_EMAIL)) {
-      await supabase.auth.signOut({ scope: "local" });
+      await forgetSession(supabase);
       return fail(WRONG);
     }
   } catch (error) {
@@ -81,15 +83,39 @@ export async function signIn(
   redirect(next);
 }
 
+/**
+ * End the session on this device, whether or not Supabase confirms it.
+ *
+ * The library asks the Auth server to end the session first and only then
+ * removes the cookie, so a dropped connection or a 5xx would leave the cookie
+ * in place — and the proxy would walk a "signed-out" owner straight back in.
+ * So the cookies are deleted here regardless. Unconfirmed, the session may
+ * live on at Supabase until its token expires; it is gone from this device.
+ */
+async function forgetSession(
+  supabase: Awaited<ReturnType<typeof getSessionSupabase>> | null,
+): Promise<void> {
+  try {
+    const result = await supabase?.auth.signOut({ scope: "local" });
+    if (result?.error) {
+      console.error("[auth] sign-out was not confirmed", result.error);
+    }
+  } catch (error) {
+    console.error("[auth] sign-out was not confirmed", error);
+  }
+
+  const cookieStore = await cookies();
+  for (const { name } of cookieStore.getAll()) {
+    if (isSessionCookieName(name)) cookieStore.delete(name);
+  }
+}
+
 /** Sign out of this device. Other devices stay signed in. */
 export async function signOut(): Promise<void> {
-  try {
-    const supabase = await getSessionSupabase();
-    const { error } = await supabase.auth.signOut({ scope: "local" });
-    if (error) console.error("[auth] sign-out failed", error);
-  } catch (error) {
-    console.error("[auth] sign-out failed", error);
-  }
+  // Even with no client to ask (the Supabase env vars are missing), the
+  // cookies still go.
+  const supabase = await getSessionSupabase().catch(() => null);
+  await forgetSession(supabase);
   revalidatePath("/", "layout");
   redirect(LOGIN_PATH);
 }

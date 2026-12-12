@@ -6,9 +6,27 @@ const mocks = vi.hoisted(() => ({
   headers: vi.fn(),
   claims: vi.fn(),
   cookiesToRefresh: [] as { name: string; value: string; options: object }[],
+  // The browser's cookie jar, as the server actions see it.
+  jar: new Map<string, string>(),
+  signOut: vi.fn(),
+  signInWithPassword: vi.fn(),
+  redirect: vi.fn((to: string) => {
+    throw new Error(`REDIRECT ${to}`);
+  }),
+  revalidatePath: vi.fn(),
 }));
 
-vi.mock("next/headers", () => ({ headers: mocks.headers }));
+vi.mock("next/headers", () => ({
+  headers: mocks.headers,
+  cookies: async () => ({
+    getAll: () =>
+      [...mocks.jar].map(([name, value]) => ({ name, value })),
+    set: (name: string, value: string) => void mocks.jar.set(name, value),
+    delete: (name: string) => void mocks.jar.delete(name),
+  }),
+}));
+vi.mock("next/navigation", () => ({ redirect: mocks.redirect }));
+vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidatePath }));
 
 // Stands in for Supabase Auth: `claims` is what the session verifies as, and
 // `cookiesToRefresh` is what a token refresh would rewrite on the way.
@@ -34,17 +52,21 @@ vi.mock("@supabase/ssr", () => ({
         }
         return mocks.claims();
       },
+      signOut: mocks.signOut,
+      signInWithPassword: mocks.signInWithPassword,
     },
   }),
 }));
 
 import { NextRequest } from "next/server";
+import { signIn, signOut } from "@/app/actions/auth";
 import { getAccess } from "@/lib/auth/access";
 import {
   ACCESS_HEADER,
   isAuthConfigured,
   isOwnerEmail,
   isPublicPath,
+  isSessionCookieName,
   loginHref,
   ownerEmail,
   safeNextPath,
@@ -98,6 +120,11 @@ const forwarded = (response: Response, name: string) =>
 beforeEach(() => {
   mocks.headers.mockReset();
   mocks.claims.mockReset();
+  mocks.signOut.mockReset();
+  mocks.signInWithPassword.mockReset();
+  mocks.redirect.mockClear();
+  mocks.revalidatePath.mockClear();
+  mocks.jar.clear();
   mocks.cookiesToRefresh.length = 0;
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
@@ -434,6 +461,137 @@ describe("the data client", () => {
     mocks.headers.mockResolvedValue(new Headers());
     expect((await getServerSupabase().from("tracks").select("id")).error).toBeNull();
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("signing out", () => {
+  const SESSION = "sb-projectref-auth-token";
+  const signedInJar = () => {
+    mocks.jar.set(`${SESSION}.0`, "first-half");
+    mocks.jar.set(`${SESSION}.1`, "second-half");
+    mocks.jar.set("theme", "dark");
+  };
+
+  it("knows a session cookie from any other", () => {
+    for (const name of [SESSION, `${SESSION}.0`, `${SESSION}.12`, "sb-127-auth-token"]) {
+      expect(isSessionCookieName(name), name).toBe(true);
+    }
+    for (const name of ["theme", "sb-auth-token", `${SESSION}.x`, `x-${SESSION}`, `${SESSION}-code-verifier`]) {
+      expect(isSessionCookieName(name), name).toBe(false);
+    }
+  });
+
+  it("ends up on the login page with the layout redrawn", async () => {
+    gateOn();
+    signedInJar();
+    mocks.signOut.mockResolvedValue({ error: null });
+    await expect(signOut()).rejects.toThrow("REDIRECT /login");
+    expect(mocks.signOut).toHaveBeenCalledWith({ scope: "local" });
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/", "layout");
+  });
+
+  // The library removes the cookie only after the Auth server confirms the
+  // logout. If that call fails and the cookie stays, the proxy lets the
+  // "signed-out" owner straight back in.
+  it.each([
+    ["the Auth server answers with an error", () => mocks.signOut.mockResolvedValue({ error: { status: 503, message: "unavailable" } })],
+    ["the connection drops", () => mocks.signOut.mockRejectedValue(new Error("fetch failed"))],
+  ])("forgets this device even when %s", async (_label, arrange) => {
+    gateOn();
+    signedInJar();
+    arrange();
+    await expect(signOut()).rejects.toThrow("REDIRECT /login");
+    expect([...mocks.jar.keys()]).toEqual(["theme"]);
+  });
+
+  it("forgets this device even with no Supabase client to ask", async () => {
+    gateOn();
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "");
+    signedInJar();
+    await expect(signOut()).rejects.toThrow("REDIRECT /login");
+    expect([...mocks.jar.keys()]).toEqual(["theme"]);
+    expect(mocks.signOut).not.toHaveBeenCalled();
+  });
+});
+
+describe("signing in", () => {
+  const form = (fields: Record<string, string>) => {
+    const data = new FormData();
+    for (const [key, value] of Object.entries(fields)) data.set(key, value);
+    return data;
+  };
+  const attempt = (fields: Record<string, string>) =>
+    signIn({ error: null, email: "" }, form(fields));
+
+  it("lets the owner in and returns them to where they were going", async () => {
+    gateOn();
+    mocks.signInWithPassword.mockResolvedValue({
+      data: { user: { email: "Owner@Example.test" } },
+      error: null,
+    });
+    await expect(
+      attempt({ email: OWNER, password: "pw", next: "/tracks?view=gallery" }),
+    ).rejects.toThrow("REDIRECT /tracks?view=gallery");
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/", "layout");
+
+    await expect(
+      attempt({ email: OWNER, password: "pw", next: "//evil.example" }),
+    ).rejects.toThrow("REDIRECT /");
+  });
+
+  it("gives a wrong password and a wrong account the same answer, and keeps the email", async () => {
+    gateOn();
+    mocks.signInWithPassword.mockResolvedValue({
+      data: { user: null },
+      error: { status: 400, code: "invalid_credentials" },
+    });
+    const wrongPassword = await attempt({ email: OWNER, password: "nope" });
+
+    // Right password, but for another account in the same Supabase project.
+    mocks.signInWithPassword.mockResolvedValue({
+      data: { user: { email: "other@example.test" } },
+      error: null,
+    });
+    mocks.signOut.mockResolvedValue({ error: { status: 503 } });
+    mocks.jar.set("sb-projectref-auth-token", "the-other-accounts-session");
+    const wrongAccount = await attempt({
+      email: "other@example.test",
+      password: "pw",
+    });
+
+    expect(wrongPassword.error).toBeTruthy();
+    expect(wrongAccount.error).toBe(wrongPassword.error);
+    expect(wrongPassword.email).toBe(OWNER);
+    expect(mocks.redirect).not.toHaveBeenCalled();
+    // …and the session it briefly started is gone, confirmed or not.
+    expect(mocks.jar.size).toBe(0);
+  });
+
+  it("says so when the sign-in service cannot be reached, rather than blaming the password", async () => {
+    gateOn();
+    mocks.signInWithPassword.mockRejectedValue(new Error("fetch failed"));
+    const unreachable = await attempt({ email: OWNER, password: "pw" });
+    expect(unreachable.error).toContain("Couldn't reach");
+
+    mocks.signInWithPassword.mockResolvedValue({
+      data: { user: null },
+      error: { status: 429 },
+    });
+    expect((await attempt({ email: OWNER, password: "pw" })).error).toContain(
+      "Too many attempts",
+    );
+  });
+
+  it("does nothing without a gate, and asks for both fields", async () => {
+    gateOn();
+    expect((await attempt({ email: OWNER, password: "" })).error).toContain(
+      "Enter your email and password",
+    );
+    gateOff();
+    expect((await attempt({ email: OWNER, password: "pw" })).error).toContain(
+      "isn't switched on",
+    );
+    expect(mocks.signInWithPassword).not.toHaveBeenCalled();
   });
 });
 

@@ -38,6 +38,18 @@ export const SESSION_COOKIE_OPTIONS = {
 } as const;
 
 /**
+ * Whether a cookie holds (part of) the Supabase session.
+ *
+ * The library names it `sb-<project>-auth-token` and splits a long one into
+ * `.0`, `.1`… chunks. Signing out has to be able to delete these itself: the
+ * library only removes them once the Auth server has confirmed the logout, so
+ * when that call fails the device would otherwise stay signed in.
+ */
+export function isSessionCookieName(name: string): boolean {
+  return /^sb-.+-auth-token(\.\d+)?$/.test(name);
+}
+
+/**
  * What a request is allowed to see.
  * - `open`: no `OWNER_EMAIL`, so there is no gate — the app is public.
  * - `owner`: the gate is on and this request carries the owner's session.

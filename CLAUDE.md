@@ -869,6 +869,11 @@ One owner, one account, and a lock that is off until it is configured.
   call `revalidatePath("/", "layout")` before redirecting, because the layout
   is shared between `/login` and the app and would otherwise keep whichever
   side of that branch it drew first.
+- **Signing out does not wait for Supabase's permission.** auth-js removes the
+  session cookie only after the Auth server confirms the logout, so a dropped
+  connection or a 5xx would leave it in place and the proxy would let the
+  "signed-out" owner straight back in. `forgetSession` deletes the session
+  cookies itself (`isSessionCookieName`) whatever that call returned.
 - **A refused server action is told so in words.** From a tab that outlived
   its session the proxy answers 401 with `Content-Type: text/plain` — exactly
   that, no charset — because Next shows the body of such a response as the
