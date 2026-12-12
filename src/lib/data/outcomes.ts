@@ -61,9 +61,14 @@ export async function fetchOutcomeEvents(days = 31): Promise<OutcomeEvent[]> {
       .select("status_changed_at, track_id, track:tracks!inner(owner_id)")
       .eq("status", "established")
       .gte("status_changed_at", since),
+    // The foreign key is named: since 0043 (`tracks.final_version_id`) there
+    // are two relationships between these tables, and PostgREST refuses to
+    // pick one (PGRST201) — which failed the whole read, and the widget.
     supabase
       .from("track_versions")
-      .select("created_at, track_id, track:tracks!inner(owner_id)")
+      .select(
+        "created_at, track_id, track:tracks!track_versions_track_id_fkey!inner(owner_id)",
+      )
       .eq("kind", "bounce")
       .gte("created_at", since),
     supabase
