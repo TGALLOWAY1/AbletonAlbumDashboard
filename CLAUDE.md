@@ -229,6 +229,17 @@ Run `pnpm typecheck && pnpm lint && pnpm test` before committing.
   is a worse calendar. The grid itself is a pure model in `src/lib/heatmap.ts`,
   and month labels carry a **week column index** rather than a width share, so
   a label cannot drift off the column it names.
+- **"Where the time went" is the same window cut two more ways**
+  (`src/lib/analytics-breakdown.ts`): time per song and time per session
+  kind, both computed from `RangeStats.sessions` — the list the heatmap and
+  the Time figure are measured over — so each column adds up to that figure
+  and the one range control governs it. A session with no track is "No
+  track" and one with no kind is "No plan"; both close their list and
+  neither is guessed at (not from the session type, either). Past
+  `BREAKDOWN_LIMIT` songs the tail folds into one "n more" row. The rows
+  print their figures as text, so nothing depends on hover. Without
+  `sessions.workflow` (0041) the read is retried without it and the panel
+  says kinds are not recorded, rather than filing a year under "No plan".
 - Short and long windows are drawn differently on purpose (`heatmapMode`):
   7D/30D as a `calendar` — seven weekday columns, the date printed in every
   square, the month named in place on its 1st — and 3M/6M/1Y as the compact
@@ -1035,6 +1046,34 @@ One owner, one account, and a lock that is off until it is configured.
 - `auth-gate.test.ts` covers the rules, the stamp, the proxy's decisions
   (with Supabase Auth mocked), the matcher's coverage and the data client's
   refusal.
+
+## Export
+
+Settings → Your data downloads everything as one JSON file
+(`GET /api/export`).
+
+- **The manifest is data, and a test keeps it whole.**
+  `src/lib/export/manifest.ts` lists every table with its primary key (rows
+  are read a page at a time, and paging is only stable over a total order)
+  and whether it has an `owner_id` to filter on. `export.test.ts` reads
+  `database.types.ts` and fails when a table exists that the list does not
+  name — **a new table goes in `EXPORT_TABLES` in the same PR**, and a new
+  column that points at a stored file goes in `FILE_COLUMNS`.
+- **A failed read fails the export.** A backup that looks complete and is
+  not is worse than none, so a table that errors aborts the download
+  (`ExportReadError`, a 500 naming the table). The one exception is a table
+  the database does not have yet, which cannot hold data and is listed under
+  `missing_tables`.
+- **Rows, not media.** Audio, images and PDFs stay in Storage; `files` lists
+  where each one is (bucket and path, or the stored address), derived from
+  the rows in the same document.
+- **It is behind the gate twice**: the proxy's matcher covers `/api/export`,
+  and the route answers a `locked` request with 401 before reading a table,
+  because it is the one response that carries the whole database. It is not
+  a public path and must never become one.
+- The button fetches and then saves (`ExportDataButton`), rather than being
+  an `<a download>`: a link would save a failed export as a file named like
+  a backup with an error inside.
 
 ## Feature parity rule (desktop ↔ mobile)
 

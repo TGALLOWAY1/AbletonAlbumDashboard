@@ -1,6 +1,7 @@
 import { getServerSupabase } from "@/lib/supabase/server";
 import { OWNER_ID } from "@/lib/owner";
 import { isMissingColumn } from "@/lib/migration-errors";
+import { toSessionKind } from "@/lib/session-kinds";
 import type {
   AnalyticsSession,
   AnalyticsTaskCompletion,
@@ -12,10 +13,14 @@ type SessionSlim = {
   duration_seconds: number | null;
   started_at: string | null;
   status: string;
+  workflow?: string | null;
   track: { owner_id: string } | null;
 };
 
-type TrackSlim = { id: string; status: string };
+type TrackSlim = { id: string; status: string; name: string };
+
+const SESSION_COLUMNS =
+  "track_id, duration_seconds, started_at, status, track:tracks!sessions_track_id_fkey(owner_id)";
 
 type CompletionSlim = {
   completed_at: string | null;
@@ -90,15 +95,27 @@ async function fetchTaskCompletions(
  */
 export async function fetchAnalyticsData() {
   const supabase = getServerSupabase();
-  const [tracksRes, sessionsRes, taskCompletions] = await Promise.all([
-    supabase.from("tracks").select("id, status").eq("owner_id", OWNER_ID),
-    supabase
-      .from("sessions")
-      .select(
-        "track_id, duration_seconds, started_at, status, track:tracks!sessions_track_id_fkey(owner_id)",
-      ),
+  const [tracksRes, withKind, taskCompletions] = await Promise.all([
+    supabase.from("tracks").select("id, status, name").eq("owner_id", OWNER_ID),
+    supabase.from("sessions").select(`workflow, ${SESSION_COLUMNS}`),
     fetchTaskCompletions(supabase),
   ]);
+
+  // `sessions.workflow` arrived in migration 0041. Without it the whole
+  // select fails, and every figure on the page would go with it for the sake
+  // of one breakdown — so the read is retried without the column and the
+  // panel is told kinds are not recorded, rather than shown a year of
+  // sessions all filed under "No plan".
+  const kindsRecorded = !isMissingColumn(withKind.error);
+  if (!kindsRecorded) {
+    console.warn(
+      "[analytics] sessions.workflow is missing — time per session kind is unavailable. " +
+        "Apply supabase/migrations/0041_production_workflows.sql.",
+    );
+  }
+  const sessionsRes = kindsRecorded
+    ? withKind
+    : await supabase.from("sessions").select(SESSION_COLUMNS);
 
   // Thrown, not read as empty. These used to fall through `?? []`, which
   // printed a confident "0 sessions, nothing logged" over a real history
@@ -120,12 +137,14 @@ export async function fetchAnalyticsData() {
       startedAt: s.started_at as string,
       durationSeconds: s.duration_seconds ?? 0,
       status: s.status,
+      kind: toSessionKind(s.workflow),
     }));
 
   const analyticsTracks: AnalyticsTrack[] = tracks.map((t) => ({
     id: t.id,
     status: t.status,
+    name: t.name,
   }));
 
-  return { sessions, tracks: analyticsTracks, taskCompletions };
+  return { sessions, tracks: analyticsTracks, taskCompletions, kindsRecorded };
 }

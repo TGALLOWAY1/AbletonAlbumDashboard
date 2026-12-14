@@ -1,10 +1,11 @@
 import Link from "next/link";
-import { Disc3, Lock, LockOpen, Timer } from "lucide-react";
+import { DatabaseBackup, Disc3, Lock, LockOpen, Timer } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { listAlbums } from "@/lib/data/album";
 import { signOut } from "@/app/actions/auth";
 import { configuredOwnerEmail, getAccess } from "@/lib/auth/access";
+import { ExportDataButton } from "@/components/settings/export-data-button";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +18,7 @@ export default async function SettingsPage() {
       <header>
         <h1 className="text-3xl font-semibold tracking-tight">Settings</h1>
         <p className="mt-1 text-muted-foreground">
-          Albums, sessions and who can open this app.
+          Albums, sessions, your data and who can open this app.
         </p>
       </header>
 
@@ -66,6 +67,25 @@ export default async function SettingsPage() {
             title="Session types"
             description="Categories for focus and logged sessions (Sound Design, Arrangement, etc.) with colors."
           />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <DatabaseBackup className="h-4 w-4 text-primary" />
+            Your data
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <p className="min-w-0 text-sm text-muted-foreground">
+            One JSON file with every track, task, session, note and layout.
+            Audio, images and PDFs are not inside it — it lists where each one
+            is stored.
+          </p>
+          <div className="shrink-0">
+            <ExportDataButton />
+          </div>
         </CardContent>
       </Card>
     </div>

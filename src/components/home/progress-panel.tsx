@@ -29,10 +29,10 @@ const TAB_LABELS: Record<ProgressTab, string> = {
 // the URL instead, which keeps that cost on the requests that ask for it and
 // makes the view linkable. See `src/lib/progress-tab.ts`.
 export async function ProgressPanel({ tab }: { tab: ProgressTab }) {
-  const { sessions, tracks, taskCompletions } =
+  const { sessions, tracks, taskCompletions, kindsRecorded } =
     tab === "overview"
       ? await fetchAnalyticsData()
-      : { sessions: [], tracks: [], taskCompletions: [] };
+      : { sessions: [], tracks: [], taskCompletions: [], kindsRecorded: true };
 
   return (
     <section id="progress" className="flex flex-col gap-2">
@@ -70,6 +70,7 @@ export async function ProgressPanel({ tab }: { tab: ProgressTab }) {
               sessions={sessions}
               tracks={tracks}
               taskCompletions={taskCompletions}
+              kindsRecorded={kindsRecorded}
             />
           ) : (
             <SessionHistory />
