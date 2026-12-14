@@ -15,10 +15,11 @@ let cached: ReturnType<typeof createBrowserClient<Database>> | null = null;
  *
  * It reads the session the sign-in gate keeps in cookies, so once you are
  * signed in an upload goes out as *you* rather than as the anonymous public.
- * Nothing depends on that yet — the buckets still accept anonymous uploads —
- * but it is what lets a later migration close them to everyone else without
- * breaking a single upload. Signed out, or with no gate configured, it behaves
- * exactly as the anonymous client it replaced.
+ * Everything depends on that: since migration 0045 the buckets accept writes
+ * from the owner's account and no one else. Signed out, or with no gate
+ * configured, this is the anonymous public and Storage refuses it — the
+ * caller turns that refusal into words with `uploadErrorMessage`
+ * (`src/lib/upload-errors.ts`).
  */
 export function getBrowserSupabase() {
   if (!cached) {

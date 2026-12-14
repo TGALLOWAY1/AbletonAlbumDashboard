@@ -45,6 +45,7 @@ import {
   ResourceTagPicker,
 } from "./resource-tag-picker";
 import { getBrowserSupabase } from "@/lib/supabase/browser";
+import { uploadErrorMessage } from "@/lib/upload-errors";
 import {
   getYouTubeThumbnailUrl,
   getYouTubeVideoId,
@@ -169,7 +170,7 @@ export function AddResourceDialog({
       const { error: upErr } = await supabase.storage
         .from(RESOURCE_FILES_BUCKET)
         .upload(key, file, { contentType: "application/pdf", upsert: false });
-      if (upErr) throw upErr;
+      if (upErr) throw new Error(uploadErrorMessage(upErr));
       setStoragePath(key);
       setPdfName(file.name);
       if (!title) setTitle(file.name.replace(/\.pdf$/i, ""));

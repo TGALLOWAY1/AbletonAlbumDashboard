@@ -101,11 +101,28 @@ unchanged: the server still reads and writes with the service-role key under
 Forgot the password? Reset it from the same Users screen in Supabase. To turn
 the gate off again, remove `OWNER_EMAIL` and redeploy.
 
-**Not locked yet: uploaded files.** Covers, bounces and PDFs live in Supabase
-Storage buckets whose rules still accept the public key, as they did before
-sign-in existed. Closing those to everyone but you is a migration that must
-only be applied *after* you are signed in on every device (applied first, it
-would break uploads), so it ships separately.
+**Uploaded files.** Covers, bounces and PDFs live in Supabase Storage, and
+the browser sends them there directly. `0045_storage_owner_only.sql` closes
+those buckets to everyone but your signed-in account — before it, anyone
+holding the project's public key could list, download, replace and delete
+them. Three things follow:
+
+- **Apply 0045 only after sign-in is on and you are signed in on every
+  device.** A browser that is not signed in cannot upload once it is applied.
+  The app then says so ("Storage refused that upload…") rather than failing
+  silently; signing out and in again fixes it.
+- **Without sign-in there are no uploads.** If you remove `OWNER_EMAIL`, the
+  app opens to everyone again and its upload buttons stop working, because
+  Storage no longer accepts the anonymous public.
+- **Storage listens to the project's oldest account.** That is yours: setup
+  creates exactly one. To move the studio to a different login, delete the
+  old user in Supabase rather than adding a second one.
+
+One thing is not closed: covers, artwork and PDFs sit in *public* buckets, so
+each is still readable by anyone who has its exact web address. Those
+addresses are long and random and can no longer be listed, but treat a PDF
+you would not want read as not private here. Audio is in private buckets and
+is only ever served through short-lived signed links.
 
 ## Database
 
@@ -201,8 +218,8 @@ track is the top of its task list, not a stored flag.
 
 RLS is **enabled** on every table (0016) but there are no policies: this is a
 single-user app, the server reads with the service-role key, and nothing goes
-through the anon key except the permissive storage policies in
-`0003_storage_policies.sql`. Adding a second user would mean real auth plus
+through the anon key at all: Storage's policies admit only the signed-in
+owner (`0045_storage_owner_only.sql`). Adding a second user would mean real auth plus
 `using (owner_id = auth.uid())` policies.
 
 ## Scripts

@@ -18,6 +18,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { addStepNote } from "@/app/actions/step-notes";
 import { getBrowserSupabase } from "@/lib/supabase/browser";
+import { uploadErrorMessage } from "@/lib/upload-errors";
 import {
   prepareImageUpload,
   readImageDimensions,
@@ -143,7 +144,7 @@ export function AddStepNoteDialog({
           cacheControl: "31536000",
           upsert: false,
         });
-      if (upErr) throw upErr;
+      if (upErr) throw new Error(uploadErrorMessage(upErr));
       const { data } = supabase.storage
         .from(STEP_NOTE_IMAGE_BUCKET)
         .getPublicUrl(key);

@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { CoverArt } from "@/components/cover-art";
 import { COVER_MAX_EDGE, prepareImageUpload } from "@/lib/image-downscale";
 import { getBrowserSupabase } from "@/lib/supabase/browser";
+import { uploadErrorMessage } from "@/lib/upload-errors";
 
 export const COVER_BUCKET = "track-images";
 
@@ -53,7 +54,7 @@ export function CoverImageUpload({
           cacheControl: "31536000",
           upsert: false,
         });
-      if (upErr) throw upErr;
+      if (upErr) throw new Error(uploadErrorMessage(upErr));
       const { data } = supabase.storage.from(COVER_BUCKET).getPublicUrl(key);
       setUrl(data.publicUrl);
       onChange?.(data.publicUrl);

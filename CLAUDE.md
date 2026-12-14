@@ -1039,10 +1039,28 @@ One owner, one account, and a lock that is off until it is configured.
   browser straight to Storage, and `getBrowserSupabase()` (`createBrowserClient`)
   has to present the session itself. It is `secure` in production builds
   (`SESSION_COOKIE_OPTIONS`, shared by all three clients so they agree).
-- **Storage is not locked yet.** The buckets' policies still grant `anon`
-  (0003, 0004, 0011, 0020). The migration that narrows them to the owner must
-  be applied only after the gate is live and every device is signed in —
-  applied first, every upload fails — so it is its own PR, not this one's.
+- **Storage accepts the signed-in owner and nobody else** (migration 0045).
+  The twenty `anon` policies of 0003, 0004, 0011 and 0020 are gone; four
+  remain, `to authenticated` *and* through `private.is_studio_owner()` — the
+  project's oldest account, because the database is never told `OWNER_EMAIL`
+  and `authenticated` alone is anyone who can create an account. So **a
+  browser upload needs the gate on and the browser signed in**: an install
+  with no sign-in cannot upload, and 0045 is applied only after every device
+  is signed in. The server is untouched (service-role key bypasses policies).
+  A refusal reaches the person as `UPLOAD_REFUSED_MESSAGE`
+  (`src/lib/upload-errors.ts`) — every browser upload reports its error
+  through `uploadErrorMessage` or `audioUploadErrorMessage`, never Storage's
+  raw sentence. `storage-lock.test.ts` replays every storage policy in the
+  migrations and fails on one that names `anon`, on a bare `to
+  authenticated`, or on a browser-upload bucket with no owner policy: **a new
+  bucket the browser writes to gets its policy by extending the four, not by
+  copying an old `anon` block.**
+- **Public buckets are still public.** `track-images`, `resource-files` and
+  `library-artwork` serve a file to anyone holding its exact address, with no
+  policy consulted — that is how a cover renders. The addresses carry a
+  random UUID and can no longer be listed. Making them private means signing
+  every image and PDF address (and `CoverArt`'s optimizer fetching them), and
+  has not been done.
 - `auth-gate.test.ts` covers the rules, the stamp, the proxy's decisions
   (with Supabase Auth mocked), the matcher's coverage and the data client's
   refusal.
