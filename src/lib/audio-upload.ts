@@ -26,6 +26,7 @@ import {
   isStorageMimeRejection,
   isStorageSizeRejection,
 } from "@/lib/migration-errors";
+import { uploadErrorMessage } from "@/lib/upload-errors";
 
 /**
  * Extension → canonical content type. The keys are also what goes into the
@@ -164,5 +165,6 @@ export function audioUploadErrorMessage(
   if (isStorageSizeRejection(error)) {
     return "That file is larger than the bucket's size limit — bounce it as a smaller format, or trim it, and try again.";
   }
-  return error instanceof Error ? error.message : "Couldn't upload that file.";
+  // Not about the file: who is asking (0045), or whatever else Storage said.
+  return uploadErrorMessage(error);
 }

@@ -273,12 +273,17 @@ describe("migration 0044", () => {
   const dir = path.join(REPO_ROOT, "supabase/migrations");
   const sql = source("supabase/migrations/0044_export_checks.sql");
 
-  it("is the only file with its number, and the next one", () => {
+  it("is the only file with its number, in a sequence with no gap or repeat", () => {
     const numbers = readdirSync(dir)
       .filter((f) => f.endsWith(".sql"))
-      .map((f) => f.slice(0, 4));
+      .map((f) => f.slice(0, 4))
+      .sort();
     expect(numbers.filter((n) => n === "0044")).toHaveLength(1);
-    expect(numbers.sort().at(-1)).toBe("0044");
+    // Contiguous and used once each, whatever the newest one is: a second
+    // file under one number leaves the apply order undefined.
+    expect(numbers).toEqual(
+      numbers.map((_, i) => String(i + 1).padStart(4, "0")),
+    );
   });
 
   it("only adds: nothing is dropped or rewritten", () => {

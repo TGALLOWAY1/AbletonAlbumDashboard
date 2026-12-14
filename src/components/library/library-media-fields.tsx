@@ -10,6 +10,7 @@ import {
 } from "@/lib/audio-upload";
 import { prepareImageUpload } from "@/lib/image-downscale";
 import { getBrowserSupabase } from "@/lib/supabase/browser";
+import { uploadErrorMessage } from "@/lib/upload-errors";
 import {
   ARTWORK_ACCEPT,
   LIBRARY_ARTWORK_BUCKET,
@@ -158,7 +159,9 @@ function UploadField({
       });
       if (error) {
         throw new Error(
-          audio ? audioUploadErrorMessage(error, contentType!) : error.message,
+          audio
+            ? audioUploadErrorMessage(error, contentType!)
+            : uploadErrorMessage(error),
         );
       }
 
