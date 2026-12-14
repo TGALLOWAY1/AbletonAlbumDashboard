@@ -6,6 +6,12 @@ import { countStepNotes } from "@/lib/step-notes";
 import { sectionFromRow, type TrackSection } from "@/lib/arrangement";
 import { paletteItemFromRow, type PaletteItem } from "@/lib/palette";
 import type { EstimatePoint } from "@/lib/estimates";
+import { exportChecklist } from "@/lib/export-checks";
+import {
+  exportTickRowsOrMissing,
+  getExportCheckListCached,
+  type ExportTickRow,
+} from "@/lib/data/export-checks";
 import {
   comparePinPosition,
   finishingStepsFromRows,
@@ -178,6 +184,8 @@ async function attachDetails(tracks: TrackRow[]): Promise<TrackWithDetails[]> {
     estimatesRes,
     sectionsRes,
     paletteRes,
+    exportList,
+    exportTicksRes,
   ] =
     await Promise.all([
       supabase.from("track_stages").select("*").in("track_id", ids),
@@ -238,6 +246,14 @@ async function attachDetails(tracks: TrackRow[]): Promise<TrackWithDetails[]> {
         .in("track_id", ids)
         .order("sort_order", { ascending: true })
         .order("created_at", { ascending: true }),
+      // Migration 0044. The export checklist is one list for every song, so
+      // it is read once (and once per request, across fetchers), then each
+      // song's ticks are laid over it.
+      getExportCheckListCached(),
+      supabase
+        .from("track_export_checks")
+        .select("track_id, check_key, checked_at")
+        .in("track_id", ids),
     ]);
 
   // Stages and tasks are what a track's progress, next step and open count
@@ -368,6 +384,12 @@ async function attachDetails(tracks: TrackRow[]): Promise<TrackWithDetails[]> {
     list.push(paletteItemFromRow(row));
     paletteByTrack.set(row.track_id, list);
   });
+  const exportTicksByTrack = new Map<string, ExportTickRow[]>();
+  exportTickRowsOrMissing(exportTicksRes).forEach((row) => {
+    const list = exportTicksByTrack.get(row.track_id) ?? [];
+    list.push(row);
+    exportTicksByTrack.set(row.track_id, list);
+  });
   const sunoByTrack = new Map<string, TrackSunoSummary>();
   (sunoRes.data ?? []).forEach((e) => {
     sunoByTrack.set(e.track_id, {
@@ -400,6 +422,7 @@ async function attachDetails(tracks: TrackRow[]): Promise<TrackWithDetails[]> {
     estMinutesRemaining: estMinutesByTrack.get(t.id) ?? 0,
     album: (t.album_id && albumById.get(t.album_id)) || null,
     sunoExperiment: sunoByTrack.get(t.id) ?? null,
+    exportChecks: exportChecklist(exportList, exportTicksByTrack.get(t.id) ?? []),
     };
   });
 }
@@ -435,6 +458,44 @@ export async function getTracksByStatus(
  * pinned rows, and the dashboard says the shortlist is empty — which, without
  * the migration, it is.
  */
+/**
+ * Whether the library holds any track at all, in any status. The dashboard
+ * asks before drawing its widgets: with none, it shows one "add your first
+ * song" card instead. Throws on a failed read — the caller decides what an
+ * unknown answer means.
+ */
+export async function hasAnyTrack(): Promise<boolean> {
+  const { data, error } = await getServerSupabase()
+    .from("tracks")
+    .select("id")
+    .eq("owner_id", OWNER_ID)
+    .limit(1);
+  if (error) throw error;
+  return (data?.length ?? 0) > 0;
+}
+
+/**
+ * The id of the top of the shortlist, or null with nothing pinned — the
+ * order `getPinnedTracks` uses, without loading five tracks' details to
+ * learn one id. Null on a database without the pin columns (0027), like the
+ * shortlist itself.
+ */
+export async function getTopPinnedTrackId(): Promise<string | null> {
+  const supabase = getServerSupabase();
+  const pinned = () =>
+    supabase.from("tracks").select("id").eq("owner_id", OWNER_ID).not("pinned_at", "is", null);
+
+  const ordered = await pinned()
+    .order("pin_order", { ascending: true, nullsFirst: false })
+    .order("pinned_at", { ascending: true })
+    .limit(1);
+  if (ordered.error) {
+    if (isMissingColumn(ordered.error)) return null;
+    throw ordered.error;
+  }
+  return ordered.data?.[0]?.id ?? null;
+}
+
 export async function getPinnedTracks(): Promise<TrackWithDetails[]> {
   const supabase = getServerSupabase();
   const pinned = () =>

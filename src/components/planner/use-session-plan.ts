@@ -126,6 +126,10 @@ export function useSessionPlan({
           ...plan.resources,
           ...suggestions.map((s) => ({ label: s.asset.name, href: s.asset.href })),
         ].slice(0, 8),
+        // The plan as drawn, so the runner shows the same parts once the
+        // session is running that this card showed before it.
+        objective: plan.objective,
+        ...(plan.tasks.length > 0 ? { items: plan.tasks.map((t) => t.description) } : {}),
       },
     });
     return true;

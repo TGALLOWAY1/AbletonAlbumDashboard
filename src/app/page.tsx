@@ -1,8 +1,10 @@
 import type { ReactNode } from "react";
 import { redirect } from "next/navigation";
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
+import { FirstSong } from "@/components/dashboard/first-song";
 import { WidgetHost } from "@/components/dashboard/widget-host";
 import { getDashboardLayouts, listTrackOptionsCached } from "@/lib/data/dashboard";
+import { hasAnyTrack } from "@/lib/data/tracks";
 import { pickActiveLayout } from "@/lib/dashboard/layout";
 import { readSelectedTrackParam } from "@/lib/dashboard/selection";
 import { logSupabaseError } from "@/lib/supabase/log-error";
@@ -55,7 +57,7 @@ export default async function DashboardPage({
 
   const requested = Array.isArray(params.layout) ? params.layout[0] : params.layout;
 
-  const [{ layouts, status }, tracks] = await Promise.all([
+  const [{ layouts, status }, tracks, hasTrack] = await Promise.all([
     getDashboardLayouts(),
     // Only the settings dialog's track pickers need this. A failure there
     // should cost the pickers their options, not the dashboard its widgets.
@@ -63,7 +65,16 @@ export default async function DashboardPage({
       logSupabaseError("DashboardPage.trackOptions", e);
       return [];
     }),
+    // Whether there is a song at all — archived and finished ones count. A
+    // failed read answers "yes": the dashboard is never hidden by an error.
+    hasAnyTrack().catch((e) => {
+      logSupabaseError("DashboardPage.hasAnyTrack", e);
+      return true;
+    }),
   ]);
+
+  // Before the first song the widgets have nothing to be windows onto.
+  if (!hasTrack) return <FirstSong />;
 
   const active = pickActiveLayout(layouts, requested);
   // Which pinned song the contextual widgets are about. Passed as asked for;

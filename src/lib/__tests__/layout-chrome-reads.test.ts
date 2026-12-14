@@ -23,7 +23,7 @@ function code(file: string): string {
 }
 
 describe("root-layout chrome never throws on a read", () => {
-  it.each(["sidebar-focus-panel.tsx", "sidebar-stats.tsx"])(
+  it.each(["sidebar-focus-panel.tsx", "sidebar-stats.tsx", "mobile/bottom-nav-chrome.tsx"])(
     "%s catches its reads and logs the failure",
     (file) => {
       const src = code(file);

@@ -18,6 +18,7 @@ import { getRecentHandoffs } from "@/lib/data/handoffs";
 import { formatHoursRemaining } from "@/lib/estimates";
 import { hasHandoffContent, type SessionHandoff } from "@/lib/handoff";
 import { trackMilestone } from "@/lib/milestones";
+import { focusHref } from "@/lib/session-kinds";
 import { arrangementHref, finishHref, trackReviewHref } from "@/lib/track-links";
 import type { TrackWithDetails } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -342,7 +343,7 @@ function CurrentTrackCard({
             and a way round the five. */}
         <div className="mt-auto flex items-center justify-between gap-2 pt-2 widget-h4:hidden dash-stack:hidden">
           <Link
-            href={`/focus/${track.id}`}
+            href={focusHref(track.id, { start: true })}
             aria-label={`Resume production on ${track.name}`}
             className="inline-flex h-8 items-center gap-1.5 rounded-full bg-primary px-3 text-xs font-medium text-primary-foreground shadow-sm outline-none transition-colors hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-white"
           >
@@ -381,7 +382,7 @@ function CurrentTrackCard({
 
         <div className="flex flex-wrap items-center gap-2">
           <Button asChild size="sm" className="dash-stack:h-10">
-            <Link href={`/focus/${track.id}`}>
+            <Link href={focusHref(track.id, { start: true })}>
               <Play className="h-3.5 w-3.5 fill-current" aria-hidden />
               Resume production
             </Link>

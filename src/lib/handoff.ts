@@ -50,3 +50,30 @@ export function hasHandoffContent(
 ): boolean {
   return Boolean(handoff.whatChanged || handoff.goal || handoff.next);
 }
+
+/** `sessions.improved`, as `completeSession` accepts it. */
+export const MAX_WHAT_CHANGED_LENGTH = 2000;
+
+/**
+ * Where the notes typed while the timer ran start out on the wrap-up.
+ *
+ * They are carried over rather than asked for again. A session on a song has
+ * a hand-off, and "what changed" is what those notes nearly always are, so
+ * they start there — and the second, general note starts empty, or the same
+ * text would be saved twice. A session with no song has no hand-off, so they
+ * stay the session's note. Notes too long for "what changed" stay a note
+ * too, rather than being cut or failing the save.
+ *
+ * These are only the starting values: each field stops following this the
+ * moment it is edited.
+ */
+export function carrySessionNotes(input: {
+  notes: string | null | undefined;
+  hasTrack: boolean;
+}): { whatChanged: string; note: string } {
+  const notes = input.notes ?? "";
+  if (input.hasTrack && notes.length <= MAX_WHAT_CHANGED_LENGTH) {
+    return { whatChanged: notes, note: "" };
+  }
+  return { whatChanged: "", note: notes };
+}

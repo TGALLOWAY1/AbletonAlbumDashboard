@@ -13,6 +13,7 @@ import { starterRunSchema, type StarterRun } from "@/lib/starter-run";
 import { STARTER_MIGRATION_MESSAGE } from "@/lib/session-starters";
 import { isMissingColumn, isMissingTable } from "@/lib/migration-errors";
 import { SESSION_KINDS, type SessionKind } from "@/lib/session-kinds";
+import { sessionTypeForKind } from "@/lib/session-vocabulary";
 import type { Json } from "@/lib/database.types";
 import { hoursSchema, isNewEstimate, roundHours } from "@/lib/estimates";
 import { MAX_NEXT_ACTION_LENGTH, planNextAction } from "@/lib/next-action";
@@ -223,9 +224,18 @@ export async function completeSession(input: {
   }
   await assertTrackSatisfiesType(supabase, parsed.sessionTypeId ?? null, parsed.trackId ?? null);
 
+  // A session started from a plan is asked what it is for once — its kind —
+  // and several of the places that start one (the planner widget, the
+  // refinement workspace) have no type picker at all. Its type, the colour
+  // it takes in the history, follows from the kind here, so every way of
+  // starting one agrees.
+  const sessionTypeId =
+    parsed.sessionTypeId ??
+    (await typeIdForKind(supabase, parsed.workflow ?? null, parsed.trackId != null));
+
   const payload = {
     track_id: parsed.trackId ?? null,
-    session_type_id: parsed.sessionTypeId ?? null,
+    session_type_id: sessionTypeId,
     action_id: parsed.actionId ?? null,
     started_at: parsed.startedAt,
     ended_at: parsed.endedAt,
@@ -484,6 +494,30 @@ async function assertTrackSatisfiesType(
   if (data?.requires_track) {
     throw new Error(`“${data.name}” sessions have to be attached to a track.`);
   }
+}
+
+/**
+ * The user's session type for a kind (`sessionTypeForKind`), or null. The
+ * lookup is a convenience: if it fails the session is saved untyped, as a
+ * planned session always used to be, rather than not saved.
+ */
+async function typeIdForKind(
+  supabase: Supabase,
+  kind: SessionKind | null,
+  hasTrack: boolean,
+): Promise<string | null> {
+  if (!kind) return null;
+  const { data, error } = await supabase
+    .from("session_types")
+    .select("id, name, requires_track, is_archived")
+    .eq("owner_id", OWNER_ID)
+    .eq("is_archived", false)
+    .order("sort_order", { ascending: true });
+  if (error) {
+    console.warn("[sessions] could not read session types to file this session under one:", error.message);
+    return null;
+  }
+  return sessionTypeForKind(kind, data ?? [], { hasTrack })?.id ?? null;
 }
 
 const updateSchema = z.object({

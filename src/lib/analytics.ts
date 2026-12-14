@@ -1,3 +1,5 @@
+import type { SessionKind } from "@/lib/session-kinds";
+
 /**
  * The window every number on the Progress panel is measured over.
  *
@@ -44,11 +46,19 @@ export type AnalyticsSession = {
   startedAt: string;
   durationSeconds: number;
   status: string;
+  /**
+   * What the session was for (`sessions.workflow`, migration 0041). Absent
+   * or null for one started with no plan or logged before kinds existed.
+   * Only the by-kind breakdown reads it.
+   */
+  kind?: SessionKind | null;
 };
 
 export type AnalyticsTrack = {
   id: string;
   status: string;
+  /** For the by-song breakdown's labels. */
+  name?: string;
 };
 
 /**

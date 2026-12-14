@@ -202,8 +202,15 @@ export function replaceRoute(router: NavRouter, currentPath: string, to: string)
  * Leave a finished page (a logged or discarded session) for `destination`
  * without leaving the finished page behind in history: back down to the
  * destination when it is where the detour started (`unwindTo`), otherwise in
- * its place. Either way the destination is refreshed, because the save just
- * changed what it shows.
+ * its place.
+ *
+ * Going back restores a page from the router's cache, so that branch asks
+ * for the saved data once it has landed. Replacing does not need to, and
+ * must not: a `router.refresh()` issued straight after `router.replace()`
+ * raced it, and about one time in six the refresh won — the navigation never
+ * happened and Discard left a blank wrap-up page on screen. The destination
+ * is fetched fresh anyway (a save's own revalidation has already dropped the
+ * cached copy, and a discard changed nothing).
  */
 export function leaveFor(router: NavRouter, currentPath: string, destination: string): void {
   const stack = readNavStack();
@@ -217,5 +224,4 @@ export function leaveFor(router: NavRouter, currentPath: string, destination: st
     return;
   }
   replaceRoute(router, currentPath, destination);
-  router.refresh();
 }

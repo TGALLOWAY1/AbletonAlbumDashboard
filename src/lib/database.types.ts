@@ -900,6 +900,34 @@ export type Database = {
           },
         ];
       };
+      export_checks: {
+        Row: {
+          created_at: string;
+          id: string;
+          key: string;
+          label: string;
+          owner_id: string;
+          sort_order: number;
+        };
+        Insert: {
+          created_at?: string;
+          id?: string;
+          key: string;
+          label: string;
+          owner_id: string;
+          sort_order?: number;
+        };
+        Update: {
+          created_at?: string;
+          id?: string;
+          key?: string;
+          label?: string;
+          owner_id?: string;
+          sort_order?: number;
+        };
+        Relationships: [
+        ];
+      };
       quick_capture_tags: {
         Row: {
           category: string;
@@ -926,6 +954,32 @@ export type Database = {
           sort_order?: number;
         };
         Relationships: [
+        ];
+      };
+      track_export_checks: {
+        Row: {
+          check_key: string;
+          checked_at: string;
+          track_id: string;
+        };
+        Insert: {
+          check_key: string;
+          checked_at?: string;
+          track_id: string;
+        };
+        Update: {
+          check_key?: string;
+          checked_at?: string;
+          track_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "track_export_checks_track_id_fkey";
+            columns: ["track_id"];
+            isOneToOne: false;
+            referencedRelation: "tracks";
+            referencedColumns: ["id"];
+          },
         ];
       };
       track_parked_ideas: {

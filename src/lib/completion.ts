@@ -220,7 +220,7 @@ export type FinishLineInput = {
   /** Listening observations nobody has decided about (migration 0042). */
   pendingObservations: number;
   listening: ListeningInput;
-  /** Finishing-checklist steps still unticked, and how many there are. */
+  /** Export checks still unticked, and how many there are (migration 0044). */
   checksOpen: number;
   checksTotal: number;
   finished: boolean;
@@ -244,7 +244,8 @@ export type FinishLine = {
  *   resolve  no required task is open and none is undecided
  *   review   the newest bounce has been heard since it was uploaded, and
  *            nothing from listening is waiting on a decision
- *   checks   the finishing checklist is ticked through
+ *   checks   the export checklist is ticked through (migration 0044 — the
+ *            user's own list, not the seven workflow steps)
  *   export   the song is marked finished — which the app only does once the
  *            user confirms the finished audio exists
  */
@@ -282,8 +283,8 @@ export function finishLine(input: FinishLineInput): FinishLine {
 
   const checksDone = input.checksTotal > 0 && input.checksOpen === 0;
   const checksDetail = checksDone
-    ? "Every finishing step is ticked."
-    : `${input.checksTotal - input.checksOpen} of ${input.checksTotal} finishing steps ticked.`;
+    ? "Every export check is ticked."
+    : `${input.checksTotal - input.checksOpen} of ${input.checksTotal} export checks ticked.`;
 
   const steps: FinishStep[] = [
     { key: "resolve", label: FINISH_STEP_LABELS.resolve, done: resolveDone, detail: resolveDetail },
@@ -305,7 +306,7 @@ export function finishLine(input: FinishLineInput): FinishLine {
     bounce != null && !heardNewest ? "the newest bounce has not been heard" : null,
     pendingObservations > 0 ? `${count(pendingObservations, "observation")} undecided` : null,
     !checksDone && input.checksTotal > 0
-      ? `${count(input.checksOpen, "finishing step")} unticked`
+      ? `${count(input.checksOpen, "export check")} unticked`
       : null,
   ].filter((s): s is string => s != null);
 

@@ -1,60 +1,43 @@
 "use client";
 
-import { Clock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { formatMinutesPlain } from "@/lib/utils";
 
 /**
- * Top "Session Overview" card: when the session started, the total tracked
- * timer duration, and a secondary/destructive action to end or discard.
+ * The session in one line: what it was on, how long it ran and when it began,
+ * with Discard beside it. It used to be a card with two stat tiles; on the
+ * wrap-up page every line above the first question pushes Save further down.
  */
 export function SessionOverviewCard({
+  label,
   startedAt,
   durationMinutes,
-  onEnd,
-  ended,
+  onDiscard,
 }: {
+  label: string;
   startedAt: Date | null;
   durationMinutes: number;
-  onEnd: () => void;
-  ended?: boolean;
+  onDiscard: () => void;
 }) {
-  const startedLabel = startedAt
-    ? formatStarted(startedAt)
-    : "—";
-
   return (
-    <Card className="p-5">
-      <div className="flex items-start justify-between gap-3">
-        <h2 className="text-base font-semibold">Session Overview</h2>
-        <Button variant="outline" size="sm" className="text-danger" onClick={onEnd}>
-          {ended ? "Discard" : "End Session"}
-        </Button>
+    <Card className="flex items-center gap-3 px-5 py-3">
+      <div className="min-w-0 flex-1">
+        <div className="truncate text-sm font-semibold">{label}</div>
+        <div className="text-xs tabular-nums text-muted-foreground">
+          {formatMinutesPlain(durationMinutes)}
+          {startedAt && <> · started {formatStarted(startedAt)}</>}
+        </div>
       </div>
-      <div className="mt-4 grid grid-cols-2 gap-4">
-        <Stat
-          label="Started"
-          value={startedLabel}
-        />
-        <Stat
-          label="Total Time"
-          value={formatMinutesPlain(durationMinutes)}
-        />
-      </div>
+      <Button
+        variant="ghost"
+        size="sm"
+        className="shrink-0 text-danger"
+        onClick={onDiscard}
+      >
+        Discard
+      </Button>
     </Card>
-  );
-}
-
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex flex-col gap-1">
-      <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
-        <Clock className="h-4 w-4 text-primary" aria-hidden />
-        {label}
-      </div>
-      <div className="text-base font-medium tabular-nums">{value}</div>
-    </div>
   );
 }
 
@@ -68,5 +51,5 @@ function formatStarted(d: Date): string {
     hour: "numeric",
     minute: "2-digit",
   });
-  return sameDay ? `Today, ${time}` : `${d.toLocaleDateString()}, ${time}`;
+  return sameDay ? `today, ${time}` : `${d.toLocaleDateString()}, ${time}`;
 }

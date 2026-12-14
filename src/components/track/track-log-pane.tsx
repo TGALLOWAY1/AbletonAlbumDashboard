@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useOptimistic, useRef, useState, useTransition } from "react";
+import { useMemo, useOptimistic, useState, useTransition } from "react";
 import { format } from "date-fns";
 import { MarkdownBody } from "@/components/markdown-body";
 import {
@@ -17,6 +17,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { FilePicker } from "@/components/ui/file-picker";
 import { VersionItem } from "@/components/audio/version-item";
 import { uploadBounce } from "@/components/audio/upload-bounce";
 import {
@@ -100,7 +101,6 @@ export function TrackLogPane({
   const [filter, setFilter] = useState<Filter>("all");
   const [label, setLabel] = useState("");
   const [file, setFile] = useState<File | null>(null);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [uploading, setUploading] = useState(false);
   const [sunoSourceId, setSunoSourceId] = useState<string | null>(null);
   const { toast } = useToast();
@@ -195,8 +195,6 @@ export function TrackLogPane({
       await uploadBounce({ trackId, file, label });
       setFile(null);
       setLabel("");
-      // The native picker keeps showing the last file unless it is cleared.
-      if (fileInputRef.current) fileInputRef.current.value = "";
     } catch (e) {
       toast((e as Error).message);
     } finally {
@@ -353,9 +351,17 @@ export function TrackLogPane({
         )}
       </div>
 
+      {/* One button until a file is chosen: a label field and an upload
+          button for a file nobody has picked yet were three controls standing
+          in the log's column on every visit. The label is the file's name,
+          offered for editing once there is a file to name. */}
       <div className="shrink-0 border-t border-border px-4 py-3 md:px-5">
-        <div className="flex flex-col gap-2 rounded-md border border-dashed border-border p-3">
-          <div className="grid gap-2 lg:grid-cols-[1fr_auto]">
+        {file ? (
+          <div className="flex flex-col gap-2">
+            <p className="truncate text-xs text-muted-foreground">
+              <AudioLines className="mr-1 inline h-3 w-3" aria-hidden />
+              {file.name}
+            </p>
             <Input
               type="text"
               placeholder="Label — defaults to the file's name"
@@ -363,36 +369,52 @@ export function TrackLogPane({
               maxLength={BOUNCE_LABEL_MAX_LENGTH}
               value={label}
               onChange={(e) => setLabel(e.target.value)}
-              className={variant === "mobile" ? "h-11 text-base" : undefined}
+              className={variant === "mobile" ? "h-11" : undefined}
             />
-            <Input
-              type="file"
+            <div className="flex gap-2">
+              <Button
+                onClick={upload}
+                disabled={uploading}
+                size={variant === "mobile" ? "lg" : "sm"}
+                className="min-w-0 flex-1"
+              >
+                <Upload className="h-4 w-4" />
+                {uploading ? "Uploading…" : "Upload bounce"}
+              </Button>
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  setFile(null);
+                  setLabel("");
+                }}
+                disabled={uploading}
+                size={variant === "mobile" ? "lg" : "sm"}
+              >
+                Cancel
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+            <FilePicker
               accept={AUDIO_ACCEPT}
-              ref={fileInputRef}
               aria-label="Bounce audio file"
-              onChange={(e) => {
-                const picked = e.target.files?.[0] ?? null;
+              label="Add a bounce"
+              icon={<Upload className="h-4 w-4 shrink-0" aria-hidden />}
+              size={variant === "mobile" ? "lg" : "md"}
+              className={variant === "mobile" ? "w-full" : undefined}
+              onFiles={([picked]) => {
                 setFile(picked);
                 // The file's name is the label, shown in the field so it can
-                // still be edited. Cancelling the picker leaves it alone.
-                if (picked) setLabel(bounceLabelFromFileName(picked.name));
+                // still be edited.
+                setLabel(bounceLabelFromFileName(picked.name));
               }}
-              className={variant === "mobile" ? "h-11 text-base" : undefined}
             />
+            <p className="text-xs text-muted-foreground">
+              {AUDIO_FORMAT_HINT} · up to 500MB
+            </p>
           </div>
-          <Button
-            onClick={upload}
-            disabled={!file || uploading}
-            size={variant === "mobile" ? "lg" : "sm"}
-            className="w-full"
-          >
-            <Upload className="h-4 w-4" />
-            {uploading ? "Uploading…" : "Upload a bounce"}
-          </Button>
-          <p className="text-xs text-muted-foreground">
-            {AUDIO_FORMAT_HINT} · up to 500MB
-          </p>
-        </div>
+        )}
       </div>
 
       {suno && (
@@ -432,32 +454,64 @@ function SessionEntry({
   outputs: string[];
   variant: "desktop" | "mobile";
 }) {
+  const whatChanged = session.improved?.trim() ?? "";
+  const goal = session.goal?.trim() ?? "";
+  const nextAction = session.handoff_next?.trim() ?? "";
+
   const hasDetail =
-    !!session.goal?.trim() ||
+    !!goal ||
+    !!whatChanged ||
+    !!nextAction ||
     session.activities.length > 0 ||
     !!session.notes_md ||
     session.progress_impact_rating != null ||
     session.enjoyment_rating != null;
 
-  const summary = (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-      <span className="font-medium tabular-nums text-muted-foreground">
-        {session.started_at
-          ? format(new Date(session.started_at), "MMM d, yyyy · HH:mm")
-          : "Unknown date"}
-      </span>
-      <span className="flex items-center gap-1 font-semibold tabular-nums">
-        <AudioLines className="h-3.5 w-3.5 text-muted-foreground" />
-        {formatDuration(sessionSeconds(session))}
-      </span>
-      {outputs.length > 0 && (
-        // What the sitting left behind, said as fact: a bounce arrived while
-        // it ran or right after. It says nothing about how good it is.
-        <span className="flex min-w-0 items-center gap-1 text-muted-foreground">
-          <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden />
-          <span className="sr-only">Bounced: </span>
-          <span className="min-w-0 truncate">{outputs.join(", ")}</span>
+  // A row used to be a date and a duration, so the log said when the song was
+  // worked on and never what happened to it — that was all behind the
+  // disclosure, and "what changed" was not printed anywhere on this page.
+  // The closed row now carries one line of it: what changed, or failing that
+  // the goal and whether it was reached. Open, the same text is printed in
+  // full below, so the line steps aside rather than saying it twice.
+  const headline = whatChanged ? (
+    whatChanged
+  ) : goal ? (
+    <>
+      <span className="text-muted-foreground">Goal:</span> {goal}
+      {session.goal_achieved != null && (
+        <span className="text-muted-foreground">
+          {session.goal_achieved ? " — reached" : " — not reached"}
         </span>
+      )}
+    </>
+  ) : null;
+
+  const summary = (
+    <div className="min-w-0 flex-1">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+        <span className="font-medium tabular-nums text-muted-foreground">
+          {session.started_at
+            ? format(new Date(session.started_at), "MMM d, yyyy · HH:mm")
+            : "Unknown date"}
+        </span>
+        <span className="flex items-center gap-1 font-semibold tabular-nums">
+          <AudioLines className="h-3.5 w-3.5 text-muted-foreground" />
+          {formatDuration(sessionSeconds(session))}
+        </span>
+        {outputs.length > 0 && (
+          // What the sitting left behind, said as fact: a bounce arrived while
+          // it ran or right after. It says nothing about how good it is.
+          <span className="flex min-w-0 items-center gap-1 text-muted-foreground">
+            <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden />
+            <span className="sr-only">Bounced: </span>
+            <span className="min-w-0 truncate">{outputs.join(", ")}</span>
+          </span>
+        )}
+      </div>
+      {headline && (
+        <p className="mt-1 line-clamp-1 wrap-anywhere text-xs text-foreground group-open:hidden">
+          {headline}
+        </p>
       )}
     </div>
   );
@@ -529,7 +583,24 @@ function SessionEntry({
         </div>
       )}
 
+      {whatChanged && (
+        <p className="mt-2 wrap-anywhere whitespace-pre-line text-xs text-muted-foreground">
+          <span className="font-medium text-foreground">What changed:</span>{" "}
+          {whatChanged}
+        </p>
+      )}
+
       <SessionGoal goal={session.goal} achieved={session.goal_achieved} className="mt-2" />
+
+      {nextAction && (
+        // The next action as it was written at the end of this sitting. The
+        // live one is the top of the task list; this is the record of what
+        // the hand-off said, which is why it is worded in the past.
+        <p className="mt-2 wrap-anywhere text-xs text-muted-foreground">
+          <span className="font-medium text-foreground">Left as next:</span>{" "}
+          {nextAction}
+        </p>
+      )}
 
       {session.notes_md && (
         // The shared renderer, sized down for a log row: the `prose` classes

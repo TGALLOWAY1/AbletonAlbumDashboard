@@ -19,6 +19,7 @@ import {
   type SessionStats,
 } from "@/components/track-card-parts";
 import {
+  showsSunoMarker,
   trackSunoStatus,
   type TrackWithDetails,
 } from "@/lib/types";
@@ -34,6 +35,7 @@ export function TrackCard({
   stale?: boolean;
 }) {
   const sunoStatus = trackSunoStatus(track);
+  const sunoMarked = showsSunoMarker(track);
   const lastWorked = track.last_worked_at
     ? format(new Date(track.last_worked_at), "MMM d, yyyy")
     : "Never";
@@ -74,10 +76,14 @@ export function TrackCard({
             </Link>
             <TrackStatusBadge status={track.status} className="mt-0.5" />
           </div>
-          <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-            <SunoStatusToggle trackId={track.id} status={sunoStatus} />
-            <SunoChip suno={track.sunoExperiment} />
-          </div>
+          {(sunoMarked || track.sunoExperiment) && (
+            <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+              {sunoMarked && (
+                <SunoStatusToggle trackId={track.id} status={sunoStatus} />
+              )}
+              <SunoChip suno={track.sunoExperiment} />
+            </div>
+          )}
           {meta.length > 0 && (
             <p className="mt-1.5 text-xs font-medium text-foreground/80 tabular-nums">
               {meta.join(" · ")}

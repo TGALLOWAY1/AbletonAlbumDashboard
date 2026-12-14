@@ -28,6 +28,12 @@ export type SessionBrief = {
    * runner to keep in view; the tasks themselves live on the track.
    */
   items?: string[];
+  /**
+   * The plan's objective as it was at Start. The `goal` can be retyped while
+   * the session runs; this cannot, so the runner draws the same plan parts
+   * after Start that it drew before (`planDetailRows` compares against it).
+   */
+  objective?: string;
 };
 
 function readBrief(raw: unknown): SessionBrief | null {
@@ -49,6 +55,7 @@ function readBrief(raw: unknown): SessionBrief | null {
     startingAction: b.startingAction,
     resources,
     ...(items.length > 0 ? { items } : {}),
+    ...(typeof b.objective === "string" && b.objective ? { objective: b.objective } : {}),
   };
 }
 
@@ -129,6 +136,13 @@ type FocusSessionContextValue = FocusSessionState & {
   resume: () => void;
   stop: () => void;
   reset: () => void;
+  /**
+   * Take back a session that has only just begun — the Cancel on the "Session
+   * started" toast. Unlike `reset` it does nothing once the session has been
+   * stopped: that toast is still on screen for a few seconds after a quick
+   * Stop, and by then the session is something waiting to be logged.
+   */
+  cancelStart: () => void;
   setTodos: (next: ChecklistItem[]) => void;
   setNotes: (next: string) => void;
   /** User-driven goal edit — marks `goalEdited` so a later track switch won't overwrite it. */
@@ -283,6 +297,12 @@ export function FocusSessionProvider({ children }: { children: React.ReactNode }
     setState(INITIAL_STATE);
   }, []);
 
+  const cancelStart = useCallback(() => {
+    setState((prev) =>
+      prev.phase === "running" || prev.phase === "paused" ? INITIAL_STATE : prev,
+    );
+  }, []);
+
   const setTodos = useCallback((next: ChecklistItem[]) => {
     setState((prev) => ({ ...prev, todos: next }));
   }, []);
@@ -336,6 +356,7 @@ export function FocusSessionProvider({ children }: { children: React.ReactNode }
     resume,
     stop,
     reset,
+    cancelStart,
     setTodos,
     setNotes,
     setGoal,

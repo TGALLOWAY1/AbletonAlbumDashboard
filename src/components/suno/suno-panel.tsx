@@ -24,6 +24,7 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { FilePicker } from "@/components/ui/file-picker";
 import {
   addSunoCandidate,
   closeExperiment,
@@ -46,19 +47,16 @@ import {
   audioUploadErrorMessage,
   bounceLabelFromFileName,
 } from "@/lib/audio-upload";
-import { MAX_CANDIDATES_PER_EXPERIMENT, type SunoExperimentStatus } from "@/lib/suno";
+import {
+  MAX_CANDIDATES_PER_EXPERIMENT,
+  SUNO_EXPERIMENT_STATUS_LABELS,
+  type SunoExperimentStatus,
+} from "@/lib/suno";
 import { useToast } from "@/components/toast";
 import type { SunoExperimentWithCandidates } from "@/lib/data/suno";
 import type { VersionRow } from "@/lib/types";
 
-const STATUS_LABELS: Record<SunoExperimentStatus, string> = {
-  ready_to_send: "Ready to send",
-  waiting_for_results: "Waiting on Suno",
-  reviewing: "Reviewing",
-  selected: "Keeper picked",
-  integrated: "Integrated",
-  discarded: "Discarded",
-};
+const STATUS_LABELS = SUNO_EXPERIMENT_STATUS_LABELS;
 
 /**
  * The Suno round-trip surface for one track. Shared between /tracks/[id]
@@ -102,8 +100,8 @@ export function SunoPanel({
           </div>
           {!hasSource && (
             <p className="text-xs text-muted-foreground">
-              Upload a bounce in Versions first — the experiment needs a source
-              file to send.
+              Upload a bounce to the track log first — the experiment needs a
+              source file to send.
             </p>
           )}
           <SunoExperimentDialog
@@ -192,11 +190,11 @@ function ExperimentView({
     });
   };
 
-  const uploadCandidates = async (files: FileList | null) => {
-    if (!files || files.length === 0) return;
+  const uploadCandidates = async (files: File[]) => {
+    if (files.length === 0) return;
     setUploading(true);
     try {
-      for (const file of Array.from(files)) {
+      for (const file of files) {
         const ext = file.name.split(".").pop() ?? "bin";
         const key = `${meta.trackId}/suno/${experiment.id}/${Date.now()}-${crypto.randomUUID()}.${ext}`;
         const contentType = audioContentType(file);
@@ -340,17 +338,14 @@ function ExperimentView({
                 {candidateCount} of {MAX_CANDIDATES_PER_EXPERIMENT}
               </span>
             </div>
-            <input
+            <FilePicker
               id={`suno-upload-${experiment.id}`}
-              type="file"
               accept={AUDIO_ACCEPT}
               multiple
               disabled={uploading}
-              onChange={(e) => {
-                void uploadCandidates(e.target.files);
-                e.target.value = "";
-              }}
-              className="text-sm file:mr-3 file:rounded-md file:border-0 file:bg-surface-2 file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-foreground hover:file:bg-surface-2/80"
+              size={variant === "mobile" ? "lg" : "md"}
+              label="Choose audio files"
+              onFiles={(files) => void uploadCandidates(files)}
             />
             {uploading && (
               <p className="text-xs text-muted-foreground">

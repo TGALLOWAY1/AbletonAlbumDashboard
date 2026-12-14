@@ -3,15 +3,21 @@ import { getServerSupabase } from "@/lib/supabase/server";
 import { OWNER_ID } from "@/lib/owner";
 import { logSupabaseError } from "@/lib/supabase/log-error";
 import { PAD_CATEGORIES, readPadLayout } from "@/lib/pad-layout/layout";
-import { TEMPLATES, TEMPLATE_CATEGORY_LABELS, type TemplateCategory } from "@/lib/data/templates";
 import { STARTER_CATEGORY_LABELS, type StarterCategory } from "@/lib/session-starters";
 import type { SessionKind } from "@/lib/session-kinds";
 import type { StudioAsset } from "@/lib/studio-assets";
 
 /**
  * One flat list of what the studio already has — presets, loop stacks,
- * session starters, Push layouts and templates — as the light summaries the
- * matcher in `src/lib/studio-assets.ts` works on.
+ * session starters and Push layouts — as the light summaries the matcher in
+ * `src/lib/studio-assets.ts` works on.
+ *
+ * **Only what the user made or saved.** Templates used to be in this list,
+ * but they are built-in samples with no table behind them
+ * (`src/lib/data/templates.ts`): a "Mix Bus Chain" the user never made was
+ * being offered under "Already in your studio" on the palette page and "From
+ * your studio" beside a plan. They come back here when they are the user's.
+ * (`StudioAsset` still has a `template` type for that day.)
  *
  * **This never throws and never writes.** It feeds suggestions shown beside a
  * plan; a failed or missing shelf means that shelf offers nothing, which is
@@ -27,16 +33,6 @@ const KINDS_FOR_STARTER: Record<StarterCategory, SessionKind[]> = {
   "sound-design": ["sound_design"],
   performance: ["perform"],
   content: [],
-};
-
-const KINDS_FOR_TEMPLATE: Partial<Record<TemplateCategory, SessionKind[]>> = {
-  "sound-design": ["sound_design"],
-  arrangement: ["arrangement"],
-  mixing: ["mixing"],
-  mastering: ["completion"],
-  workflow: ["create"],
-  performance: ["perform"],
-  rehearsal: ["perform"],
 };
 
 async function shelf<T>(name: string, read: () => Promise<T[]>): Promise<T[]> {
@@ -153,19 +149,6 @@ async function padLayouts(): Promise<StudioAsset[]> {
   });
 }
 
-function templates(): StudioAsset[] {
-  return TEMPLATES.map((t) => ({
-    type: "template" as const,
-    id: t.id,
-    name: t.name,
-    detail: TEMPLATE_CATEGORY_LABELS[t.category],
-    href: `/templates/${t.id}`,
-    keywords: t.tags,
-    kinds: KINDS_FOR_TEMPLATE[t.category] ?? [],
-    starred: false,
-  }));
-}
-
 export const getStudioAssetsCached = cache(async (): Promise<StudioAsset[]> => {
   const [p, l, s, pl] = await Promise.all([
     shelf("presets", presets),
@@ -173,5 +156,5 @@ export const getStudioAssetsCached = cache(async (): Promise<StudioAsset[]> => {
     shelf("starters", starters),
     shelf("pad-layouts", padLayouts),
   ]);
-  return [...p, ...l, ...s, ...pl, ...templates()];
+  return [...p, ...l, ...s, ...pl];
 });

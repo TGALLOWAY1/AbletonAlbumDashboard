@@ -122,6 +122,22 @@ export async function createTrack(formData: FormData) {
     .single();
   if (error) throw error;
 
+  // A new active song goes on the shortlist while there is room. The
+  // dashboard is built around the pinned five — the Current Track card, the
+  // planner, the task list all follow the top of it — so a first song that
+  // had to be pinned by hand left every one of them empty until someone
+  // found the pin. It goes through `setTrackPinned`, so the cap and the
+  // status rule are the ones every other pin obeys: at five, or for a
+  // backlog track, nothing is pinned and that is not an error. Nor is a
+  // failure here: the track exists either way.
+  if (parsed.status === "active") {
+    try {
+      await setTrackPinned(data.id, true);
+    } catch (e) {
+      logSupabaseError("[createTrack] auto-pin failed", e);
+    }
+  }
+
   revalidateTrackSurfaces(data.id, { albumIds: [album_id] });
   redirect(`/tracks/${data.id}`);
 }

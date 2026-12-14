@@ -28,7 +28,6 @@ import {
   refineHref,
 } from "@/lib/track-links";
 import type { TrackWithDetails } from "@/lib/types";
-import { FINISHING_STEP_LABELS } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 /**
@@ -394,7 +393,8 @@ function TaskStage({
 // ------------------------------------------------------------------ finish ----
 
 function FinishStage({ track, planner }: { track: TrackWithDetails; planner: PlannerTrack }) {
-  const steps = track.finishingSteps.filter((s) => s.completedAt == null);
+  // The export checklist (migration 0044), not the workflow steps.
+  const steps = track.exportChecks.items.filter((i) => i.checkedAt == null);
   const done = planner.tasks.length === 0 && steps.length === 0;
   // What blocks finishing is what is required — plus what nobody has decided
   // about yet, which is listed after it. Optional work never blocks, so once
@@ -411,9 +411,9 @@ function FinishStage({ track, planner }: { track: TrackWithDetails; planner: Pla
           sorted
             ? `required ${required.length === 1 ? "task" : "tasks"} open${
                 undecided.length > 0 ? ` · ${undecided.length} not decided` : ""
-              } · ${steps.length} finishing ${steps.length === 1 ? "step" : "steps"} left`
-            : `open ${planner.tasks.length === 1 ? "task" : "tasks"} · ${steps.length} finishing ${
-                steps.length === 1 ? "step" : "steps"
+              } · ${steps.length} export ${steps.length === 1 ? "check" : "checks"} left`
+            : `open ${planner.tasks.length === 1 ? "task" : "tasks"} · ${steps.length} export ${
+                steps.length === 1 ? "check" : "checks"
               } left`
         }
       />
@@ -438,10 +438,10 @@ function FinishStage({ track, planner }: { track: TrackWithDetails; planner: Pla
             {steps.map((step) => (
               <li key={step.key}>
                 <Link
-                  href={stepNotesHref(track.id, step.key)}
+                  href={`${finishHref(track.id)}#checks`}
                   className="flex items-center justify-between gap-2 py-1.5 text-sm outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  <span className="min-w-0 wrap-anywhere">{FINISHING_STEP_LABELS[step.key]}</span>
+                  <span className="min-w-0 wrap-anywhere">{step.label}</span>
                   <ArrowRight aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
                 </Link>
               </li>

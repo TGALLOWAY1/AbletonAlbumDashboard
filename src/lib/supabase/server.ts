@@ -1,11 +1,38 @@
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/database.types";
+import { getAccess } from "@/lib/auth/access";
+
+/**
+ * The second check behind the sign-in gate.
+ *
+ * This client holds the service-role key, so it can read and write everything.
+ * The proxy (`src/proxy.ts`) is what keeps strangers away from it, and Next's
+ * own advice is not to rest on that alone: a matcher change or a moved server
+ * action can leave a route outside the proxy without anything looking wrong.
+ * So every request this client makes first asks whether the proxy let this
+ * visitor in as the owner, and is refused if not. With no `OWNER_EMAIL` there
+ * is no gate and this is a pass-through.
+ *
+ * The refusal is an answer, not a thrown error: the client treats a thrown
+ * fetch as a dropped connection and retries a read three times over seven
+ * seconds. A 401 is final, and comes back as an ordinary `{ error }`.
+ */
+const ownerOnlyFetch: typeof fetch = async (input, init) => {
+  if ((await getAccess()) === "locked") {
+    return Response.json(
+      { code: "not_signed_in", message: "Not signed in." },
+      { status: 401 },
+    );
+  }
+  return fetch(input, init);
+};
 
 // Server-side client. Prefers the service_role key so table access keeps working
 // once RLS is enabled on the user tables (service_role bypasses RLS). Falls back
 // to the anon key when the secret isn't set — e.g. before it has been added to the
 // deploy environment — so nothing breaks during the transition. Storage uploads
-// still go through the browser's anon client against public buckets (see 0003).
+// do not come through here: they go from the browser straight to the buckets
+// (see `browser.ts` and 0003).
 //
 // The env check happens lazily inside this function (not at module scope) so a
 // missing env var surfaces as a request-time error that the route's error
@@ -26,5 +53,6 @@ export function getServerSupabase() {
 
   return createClient<Database>(url, serviceRoleKey ?? anonKey, {
     auth: { persistSession: false, autoRefreshToken: false },
+    global: { fetch: ownerOnlyFetch },
   });
 }
