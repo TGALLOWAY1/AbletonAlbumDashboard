@@ -139,9 +139,9 @@ export default async function NewTrackPage({
                     alive. The limit that matters — five at a time — moved to the
                     dashboard pin (migration 0027). */}
                 <p className="text-xs text-muted-foreground">
-                  Active or backlog is just where it sits. Pin it from the
-                  dashboard when it&apos;s one of the five you&apos;re actually
-                  working on.
+                  An active track is pinned to your dashboard while fewer than
+                  five are. After that, pin the ones you&apos;re actually
+                  working on yourself — backlog tracks wait until you do.
                 </p>
               </div>
 

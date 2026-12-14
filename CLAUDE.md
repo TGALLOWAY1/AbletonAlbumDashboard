@@ -119,6 +119,29 @@ Run `pnpm typecheck && pnpm lint && pnpm test` before committing.
   unpins it automatically in `setTrackStatus`. `status` means only where a
   track is in its life; nothing caps how many are active. Migration 0027 also
   dropped the never-wired one-track `is_focus` flag from 0012.
+- **A new active track is pinned while there is room.** `createTrack` calls
+  `setTrackPinned` after the insert, so the cap and the status rule are the
+  ones every pin obeys — at five, or for a backlog track, nothing is pinned
+  and that is not an error, and a failed pin never fails the create. Without
+  it a first song left every widget empty until someone found the pin.
+- **With no tracks at all the dashboard is one card** (`FirstSong`,
+  `hasAnyTrack` in `src/app/page.tsx`): "Add your first song", in place of
+  ten widgets each saying it has nothing to show. Archived and finished
+  tracks count as tracks, and a failed read answers "yes" — the dashboard is
+  never hidden by an error.
+- **The phone's bottom bar is Home, Tracks, Focus, Starters, Resources.**
+  Settings is in the header's menu (the drawer lists `NAV_ITEMS`). Focus is
+  the one tab with no sidebar nav item — the sidebar's Focus Mode panel is
+  its desktop counterpart — and where it goes is decided before the press:
+  the runner for the top of the shortlist (`MobileBottomNavChrome` reads
+  `getTopPinnedTrackId` on the server, and as root-layout chrome never
+  throws), `/focus/new` with nothing pinned, or the running session.
+- **Templates is not in the nav**, and its built-in samples are not studio
+  assets. The page has no table behind it (`src/lib/data/templates.ts`), so
+  nothing on it is the user's: it was being offered as "Already in your
+  studio" on the palette page and "From your studio" beside a plan. The
+  route still answers; put it back in `NAV_ITEMS` and
+  `getStudioAssetsCached` when templates are stored.
 - The shortlist is the Finish Five Pipeline widget (type `pinned-tracks`,
   `src/components/dashboard/widgets/pinned-tracks-list.tsx`): compact rows
   with dividers, since the widget is already a card. A row prints milestone,
@@ -844,7 +867,7 @@ here arrived in migration 0043, and none of it is a new dashboard widget.
 - **Studio assets are matched to needs by words**
   (`src/lib/studio-assets.ts`): the palette's categories are free text, so
   there is no id to join on. `getStudioAssetsCached` flattens presets, loop
-  stacks, session starters, Push layouts and templates into summaries — it
+  stacks, session starters and Push layouts into summaries — it
   never throws and never writes (it does not go through `getSessionStarters`,
   which seeds). They surface in two places only: beside a plan
   (`assetsForSession`) and under a missing sound on the palette page
@@ -1127,6 +1150,14 @@ exception).
   (`replaceRoute`, `leaveFor` in `src/lib/nav-stack.ts`), never pushed over.
   `NavigationTracker` treats a `popstate` as a step through history
   (`settlePop`), so the phone's own back gesture keeps the stack honest.
+  Two things that broke it, both found by pressing Discard a dozen times:
+  **a nav destination is never a page that redirects** — the redirect
+  replaces its history entry but the tracker has already recorded the
+  signpost, so the stack is one longer than history and `leaveFor` goes back
+  a step too far (a `/focus` signpost for the phone's Focus tab did this);
+  and **`leaveFor` does not `router.refresh()` after `router.replace()`** —
+  the refresh raced the navigation and about one time in six won, leaving a
+  blank wrap-up page. Only its go-back branch refreshes.
 - Server actions that mutate track-level data must call `revalidateTrackSurfaces(trackId)` from `src/lib/revalidate-track.ts`, which revalidates **both** route shapes plus the dashboard/focus/session surfaces. Do not hand-roll `revalidatePath` lists.
 - User-facing errors in client components go through `useToast()` (`src/components/toast.tsx`, provider mounted in the root layout) — never `window.alert()`. `toast(message, { action, duration })` puts one button on the toast ("Undo", "Cancel"); pressing it runs the action and dismisses the toast, and timing out runs nothing. Toasts sit above dialogs (`z-[100]`): most validation errors are raised from inside one, and under the dialog's backdrop the action just looked like it did nothing. Write the message for the person — a schema's messages are user copy (see the widget registry), never a raw Zod string.
 - Optimistic UI uses React 19's `useOptimistic` (see `TrackTodoList`).

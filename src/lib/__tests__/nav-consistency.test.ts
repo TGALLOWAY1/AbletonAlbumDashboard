@@ -1,14 +1,19 @@
 import { describe, expect, it } from "vitest";
 import { NAV_ITEMS, isNavActive } from "@/components/nav-items";
-import { MOBILE_NAV_TABS } from "@/components/mobile/bottom-nav";
+import { FOCUS_TAB_HREF, MOBILE_NAV_TABS } from "@/components/mobile/bottom-nav";
 
 // The mobile bottom nav is a subset of the sidebar nav. Every tab it shows
 // must point at a destination the sidebar also exposes, under the same label,
 // so the two surfaces never drift apart (e.g. a renamed or removed page that
 // only one surface picked up).
 describe("mobile bottom nav ↔ sidebar nav consistency", () => {
-  it("every mobile tab has a matching href + label in NAV_ITEMS", () => {
-    for (const tab of MOBILE_NAV_TABS) {
+  // Focus is the one exception: the sidebar offers it as its Focus Mode
+  // panel, not as a nav item, and a phone has no sidebar.
+  const SHARED_TABS = MOBILE_NAV_TABS.filter((tab) => tab.href !== FOCUS_TAB_HREF);
+
+  it("every mobile tab but Focus has a matching href + label in NAV_ITEMS", () => {
+    expect(SHARED_TABS).toHaveLength(MOBILE_NAV_TABS.length - 1);
+    for (const tab of SHARED_TABS) {
       const match = NAV_ITEMS.find((item) => item.href === tab.href);
       expect(
         match,
@@ -22,7 +27,7 @@ describe("mobile bottom nav ↔ sidebar nav consistency", () => {
   });
 
   it("lists the mobile tabs in the sidebar's order", () => {
-    const mobileOrder = MOBILE_NAV_TABS.map((tab) => tab.href);
+    const mobileOrder = SHARED_TABS.map((tab) => tab.href);
     const sidebarOrder = NAV_ITEMS.map((item) => item.href).filter((href) =>
       mobileOrder.includes(href),
     );

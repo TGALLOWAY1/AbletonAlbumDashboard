@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
 import { Sidebar } from "@/components/sidebar";
-import { MobileBottomNav } from "@/components/mobile/bottom-nav";
+import { MobileBottomNavChrome } from "@/components/mobile/bottom-nav-chrome";
 import { MobileHeader } from "@/components/mobile/mobile-header";
 import { FocusSessionProvider } from "@/components/focus-session-provider";
 import { FloatingFocusBar } from "@/components/floating-focus-bar";
@@ -88,7 +88,7 @@ export default async function RootLayout({
                   {children}
                 </main>
               </div>
-              <MobileBottomNav />
+              <MobileBottomNavChrome />
               <FloatingFocusBar />
               <NavigationTracker />
             </FocusSessionProvider>

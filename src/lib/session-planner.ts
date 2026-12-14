@@ -564,10 +564,7 @@ const OPEN_ENDED: Record<
   create: {
     objective: "Make something new inside one constraint",
     startingAction: "Pick a session starter, or set a single limit — one instrument, eight bars — and begin.",
-    resources: [
-      { label: "Session starters", href: "/session-starters" },
-      { label: "Templates", href: "/templates" },
-    ],
+    resources: [{ label: "Session starters", href: "/session-starters" }],
   },
   build: {
     objective: "Build one reusable asset",

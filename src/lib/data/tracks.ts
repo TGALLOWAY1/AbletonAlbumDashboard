@@ -458,6 +458,44 @@ export async function getTracksByStatus(
  * pinned rows, and the dashboard says the shortlist is empty — which, without
  * the migration, it is.
  */
+/**
+ * Whether the library holds any track at all, in any status. The dashboard
+ * asks before drawing its widgets: with none, it shows one "add your first
+ * song" card instead. Throws on a failed read — the caller decides what an
+ * unknown answer means.
+ */
+export async function hasAnyTrack(): Promise<boolean> {
+  const { data, error } = await getServerSupabase()
+    .from("tracks")
+    .select("id")
+    .eq("owner_id", OWNER_ID)
+    .limit(1);
+  if (error) throw error;
+  return (data?.length ?? 0) > 0;
+}
+
+/**
+ * The id of the top of the shortlist, or null with nothing pinned — the
+ * order `getPinnedTracks` uses, without loading five tracks' details to
+ * learn one id. Null on a database without the pin columns (0027), like the
+ * shortlist itself.
+ */
+export async function getTopPinnedTrackId(): Promise<string | null> {
+  const supabase = getServerSupabase();
+  const pinned = () =>
+    supabase.from("tracks").select("id").eq("owner_id", OWNER_ID).not("pinned_at", "is", null);
+
+  const ordered = await pinned()
+    .order("pin_order", { ascending: true, nullsFirst: false })
+    .order("pinned_at", { ascending: true })
+    .limit(1);
+  if (ordered.error) {
+    if (isMissingColumn(ordered.error)) return null;
+    throw ordered.error;
+  }
+  return ordered.data?.[0]?.id ?? null;
+}
+
 export async function getPinnedTracks(): Promise<TrackWithDetails[]> {
   const supabase = getServerSupabase();
   const pinned = () =>
