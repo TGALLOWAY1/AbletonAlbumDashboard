@@ -9,14 +9,12 @@ import { getVersionsForTrack } from "@/lib/data/versions";
 import { getSessionTypes } from "@/lib/data/session-types";
 import { getSessionsForTrack } from "@/lib/data/sessions";
 import { getOpenExperimentWithCandidates } from "@/lib/data/suno";
-import { listAlbums } from "@/lib/data/album";
 import { TrackHeaderBar } from "@/components/track/track-header-bar";
 import { TrackLogPane } from "@/components/track/track-log-pane";
 import { TrackTodoList } from "@/components/mobile/track-todo-list";
 import { TrackFinishingSteps } from "@/components/track-finishing-steps";
 import { NotesEditor } from "@/components/notes-editor";
-import { SunoPanel } from "@/components/suno/suno-panel";
-import { SunoStatusToggle } from "@/components/suno-status-toggle";
+import { TrackSunoSection } from "@/components/suno/track-suno-section";
 import { trackSunoStatus } from "@/lib/types";
 import { paneForLegacyTab, trackPaneHref } from "@/lib/track-pane";
 
@@ -53,7 +51,6 @@ export default async function TrackDetailPage({
     sessionTypes,
     sessions,
     sunoExperiment,
-    albums,
   ] = await Promise.all([
     getTrack(id),
     getVersionsForTrack(id),
@@ -62,7 +59,6 @@ export default async function TrackDetailPage({
     getSessionTypes(),
     getSessionsForTrack(id),
     getOpenExperimentWithCandidates(id),
-    listAlbums(),
   ]);
   if (!track) notFound();
 
@@ -84,7 +80,6 @@ export default async function TrackDetailPage({
     <div className="-mx-8 -my-7 flex h-screen min-h-[36rem] flex-col">
       <TrackHeaderBar
         track={track}
-        albums={albums}
         sessionTypes={sessionTypes}
       />
 
@@ -126,20 +121,13 @@ export default async function TrackDetailPage({
           id="history"
           className="flex min-h-0 flex-col bg-background lg:col-span-2 xl:col-span-1"
         >
-          <div className="shrink-0 border-b border-border px-5 py-3">
-            <SunoStatusToggle
-              trackId={track.id}
+          <div className="max-h-[60%] shrink-0 overflow-y-auto border-b border-border">
+            <TrackSunoSection
+              meta={sunoMeta}
               status={trackSunoStatus(track)}
-              variant="field"
+              experiment={sunoExperiment}
+              versions={versions}
             />
-            <div className="mt-3">
-              <SunoPanel
-                meta={sunoMeta}
-                variant="desktop"
-                experiment={sunoExperiment}
-                versions={versions}
-              />
-            </div>
           </div>
           <TrackLogPane
             trackId={track.id}

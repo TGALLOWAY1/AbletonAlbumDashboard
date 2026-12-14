@@ -1,7 +1,7 @@
 "use client";
 
 import { useOptimistic, useTransition } from "react";
-import { Pin, PinOff } from "lucide-react";
+import { Pin } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/toast";
 import { setTrackPinned } from "@/app/actions/tracks";
@@ -63,11 +63,14 @@ export function PinTrackButton({
       aria-label={label}
       title={label}
     >
-      {optimisticPinned ? (
-        <PinOff className="h-4 w-4" />
-      ) : (
-        <Pin className="h-4 w-4" />
-      )}
+      {/* The icon shows the state, as the label does: a filled pin for a
+          pinned track. It used to be the crossed-out pin — the action — next
+          to the word "Pinned", which read as "not pinned". What pressing it
+          does is in the accessible name and the tooltip. */}
+      <Pin
+        className={optimisticPinned ? "h-4 w-4 fill-current" : "h-4 w-4"}
+        aria-hidden
+      />
       {!mobile && (optimisticPinned ? "Pinned" : "Pin")}
     </Button>
   );

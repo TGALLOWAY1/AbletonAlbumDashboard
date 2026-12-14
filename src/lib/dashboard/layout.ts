@@ -150,7 +150,9 @@ export function defaultLayout(): DashboardLayout {
       // Bottom: the counting.
       item("work-heatmap", "work-heatmap", 0, 11, 6, 3),
       item("progress-overview", "progress-overview", 6, 11, 6, 3),
-      item("suno-queue", "suno-queue", 0, 14, 6, 2),
+      // No Suno Round-trips here: it is in the gallery for the dashboards
+      // that want it, and an empty queue on everyone's first screen was a
+      // card about a tool most songs never go near.
     ],
     order: [
       "current-track",
@@ -164,7 +166,6 @@ export function defaultLayout(): DashboardLayout {
       "goals",
       "progress-overview",
       "work-heatmap",
-      "suno-queue",
     ],
   };
 }

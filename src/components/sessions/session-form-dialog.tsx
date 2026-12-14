@@ -86,6 +86,7 @@ export function SessionFormDialog({
   fixedTrackId = null,
   session = null,
   onSaved,
+  returnFocusTo,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -99,6 +100,14 @@ export function SessionFormDialog({
   fixedTrackId?: string | null;
   session?: EditableSession | null;
   onSaved?: () => void;
+  /**
+   * Where focus goes when the dialog closes, for a caller that opened it
+   * from something that no longer exists — a menu item, say. Radix returns
+   * focus to whatever had it before the dialog opened; when that element is
+   * gone, focus falls to `<body>` and a keyboard user starts from the top of
+   * the page.
+   */
+  returnFocusTo?: () => HTMLElement | null;
 }) {
   const editing = session !== null;
   const router = useRouter();
@@ -208,7 +217,15 @@ export function SessionFormDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="max-w-xl">
+      <DialogContent
+        className="max-w-xl"
+        onCloseAutoFocus={(e) => {
+          const target = returnFocusTo?.();
+          if (!target) return;
+          e.preventDefault();
+          target.focus();
+        }}
+      >
         <DialogHeader>
           <DialogTitle>
             {editing ? "Edit session" : "Log past session"}

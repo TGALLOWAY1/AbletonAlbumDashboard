@@ -142,6 +142,19 @@ export function trackSunoStatus(
     : DEFAULT_SUNO_STATUS;
 }
 
+/**
+ * Whether a track's standing Suno marker has anything to say.
+ *
+ * "Not done" is the state every track starts in, so drawing it on every card
+ * and every header puts a Suno chip on songs that were never going near Suno.
+ * The marker therefore only appears once a pass has been made or attempted;
+ * setting it for the first time happens on the track page, in the Suno row
+ * (`TrackSunoSection`). The `/tracks` filter still finds the unmarked ones.
+ */
+export function showsSunoMarker(track: Pick<TrackRow, "suno_status">): boolean {
+  return trackSunoStatus(track) !== DEFAULT_SUNO_STATUS;
+}
+
 /** The next status in the cycle — what a chip click should write. */
 export function nextSunoStatus(current: SunoStatus): SunoStatus {
   const index = SUNO_STATUSES.indexOf(current);

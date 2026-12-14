@@ -42,6 +42,7 @@ export function TrackMilestoneStrip({
   palette = [],
   completing = false,
   variant = "desktop",
+  children,
 }: {
   trackId: string;
   trackName: string;
@@ -54,6 +55,8 @@ export function TrackMilestoneStrip({
   /** Whether the song is in completion mode (migration 0043). */
   completing?: boolean;
   variant?: "desktop" | "mobile";
+  /** Extra status chips, drawn after the links. */
+  children?: React.ReactNode;
 }) {
   const mobile = variant === "mobile";
   const [optimistic, setOptimistic] = useOptimistic(milestone);
@@ -79,7 +82,7 @@ export function TrackMilestoneStrip({
   };
 
   return (
-    <div className={cn("flex gap-3", mobile ? "flex-col" : "items-center gap-4")}>
+    <div className={cn("flex", mobile ? "flex-col gap-2.5" : "items-center gap-4")}>
       <div className="min-w-0 flex-1">
         <div
           role="radiogroup"
@@ -128,15 +131,16 @@ export function TrackMilestoneStrip({
         </p>
       </div>
 
-      {/* Five controls do not fit a phone's row, so there they are a
-          two-column grid without their icons, the hours figure across the
-          top — even rows rather than a stray. Each keeps its text on one
-          line. */}
+      {/* Five controls do not fit a phone's row, and wrapped they were three
+          rows of buttons above the tabs. On a phone they are one row that
+          scrolls sideways, bled to the screen's edges so the cut-off chip
+          says there is more; the scroll is contained here, so the page is
+          still no wider than the screen. Each keeps its text on one line. */}
       <div
         className={cn(
           "gap-2 [&>*]:whitespace-nowrap",
           mobile
-            ? "grid grid-cols-2 [&>*]:min-w-0 [&>*]:justify-center [&>*:first-child]:col-span-2"
+            ? "-mx-4 flex overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>*]:shrink-0"
             : "flex shrink-0 items-center",
         )}
       >
@@ -225,6 +229,7 @@ export function TrackMilestoneStrip({
           {!mobile && <Flag className="h-3.5 w-3.5" aria-hidden />}
           {completing ? "Completing" : "Finish"}
         </Link>
+        {children && <span className="flex items-center">{children}</span>}
       </div>
     </div>
   );

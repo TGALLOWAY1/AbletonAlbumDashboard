@@ -142,6 +142,54 @@ export function sunoBadgeLabel(exp: {
   }
 }
 
+/** What an experiment's status is called on the track page. */
+export const SUNO_EXPERIMENT_STATUS_LABELS: Record<SunoExperimentStatus, string> = {
+  ready_to_send: "Ready to send",
+  waiting_for_results: "Waiting on Suno",
+  reviewing: "Reviewing",
+  selected: "Keeper picked",
+  integrated: "Integrated",
+  discarded: "Discarded",
+};
+
+/**
+ * The one line the track page's folded Suno row prints, and whether it is
+ * worth drawing attention to.
+ *
+ * An open experiment speaks first — it is the thing waiting on the user —
+ * then the standing marker; a track with neither says so plainly rather than
+ * showing "Not done", which reads as a debt on a song that owes Suno nothing.
+ * Pure, so the row and its test agree. `status` is the track's marker
+ * ("todo" | "done" | "error"), taken as a string to keep this module free of
+ * `types.ts`, which imports from here.
+ */
+export function sunoSectionSummary({
+  status,
+  experiment,
+}: {
+  status: string;
+  experiment: { status: string; unreviewedCount: number } | null;
+}): { text: string; active: boolean } {
+  if (experiment) {
+    const known = SUNO_EXPERIMENT_STATUSES.includes(
+      experiment.status as SunoExperimentStatus,
+    );
+    const label = known
+      ? sunoBadgeLabel({
+          status: experiment.status as SunoExperimentStatus,
+          unreviewedCount: experiment.unreviewedCount,
+        })
+      : null;
+    return {
+      text: label ? label.replace(/^Suno: /, "Experiment — ") : "Experiment open",
+      active: true,
+    };
+  }
+  if (status === "done") return { text: "Pass complete", active: false };
+  if (status === "error") return { text: "Tried — came back with an error", active: true };
+  return { text: "Not used on this track", active: false };
+}
+
 // ---------------------------------------------------------------------------
 // Server-action input schemas
 // ---------------------------------------------------------------------------

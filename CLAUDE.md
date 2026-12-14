@@ -32,6 +32,33 @@ Run `pnpm typecheck && pnpm lint && pnpm test` before committing.
   finish-line links (`TrackMilestoneStrip`), and Start-focus-session all ride in the shared header
   bar (`src/components/track/track-header-bar.tsx`) because they are status, not
   work.
+- **On a phone the track header is three rows**: identity with Start and ⋯,
+  the six milestones, and one sideways-scrolling row of status chips (hours,
+  arrangement, palette, listen, finish — `-mx-4 overflow-x-auto`, so the
+  scroll is contained and the page is still no wider than the screen). It
+  used to be six, and the tabs began 404px down a 664px screen; they begin at
+  230. Pin, "Log past session" and the editor are behind the ⋯ menu
+  (`TrackHeaderMenu`, which renders its own trigger and hands focus back to
+  it when the session dialog closes); the desktop bar keeps them as buttons —
+  placement, not behaviour. The album is named once, as its link; *moving* a
+  track to another album is in the editor (`/tracks/[id]/edit`), not the
+  header.
+- **Suno is one folded row above the track log** (`TrackSunoSection`,
+  `src/components/suno/`), on both track pages. It opens itself only for an
+  experiment that has not been closed — a thing waiting on the user — and
+  otherwise prints one line (`sunoSectionSummary`): an untouched track reads
+  "Not used on this track", never "Not done". The standing marker
+  (`SunoStatusToggle`) is drawn outside that row only once it says something
+  (`showsSunoMarker`: any status but the default), so cards, list rows, the
+  pipeline's detail and the header carry no Suno chip for songs that never
+  went near it; the `/tracks` Suno filter still finds those. The Suno
+  Round-trips widget is in the gallery, not the default layout.
+- **A file input is a `FilePicker`** (`src/components/ui/file-picker.tsx`) on
+  the track page: the browser's own "Choose File  No file chosen" control is
+  unreadable in a narrow column. It clears its value after every pick (copy
+  the `FileList` first — it is live), so the caller holds what was chosen. The
+  log's bounce upload is that one button until a file is picked; the label
+  field and Upload appear with the file.
 - There is no "bottleneck" and no "next action". The next thing to do on a track is
   **the top of its open task list** — an ordering, not a stored flag. `nextTask` on
   `TrackWithDetails` is derived in `attachDetails`, and the focus session seeds its
@@ -101,8 +128,9 @@ Run `pnpm typecheck && pnpm lint && pnpm test` before committing.
   Unpin) — **not** the full `TrackCard`, which picks its layout from the
   viewport (`md:`) and would draw four columns inside a quarter-width card.
   The detail still carries what that card offered from the home page — the
-  Suno status toggle, the `.als` path copy (desktop) and the track actions
-  menu — as server-rendered nodes passed in per track (`controls`).
+  Suno status toggle (once the track has one, see `showsSunoMarker`), the
+  `.als` path copy (desktop) and the track actions menu — as server-rendered
+  nodes passed in per track (`controls`).
   The top row is the song that matters most, and the one the Current Track
   widget follows when it is not pointed at a specific track.
   Pinning is reachable from three places: the "+" in the widget's header,
@@ -110,7 +138,8 @@ Run `pnpm typecheck && pnpm lint && pnpm test` before committing.
   (`src/components/home/pin-track-dialog.tsx`); Unpin in a row's detail (and
   an icon on the row from 28rem of widget width — narrower, that width goes
   to the name and next task); and `PinTrackButton` in the shared
-  `TrackHeaderBar` (so both track surfaces get it — parity rule below). The
+  `TrackHeaderBar` (so both track surfaces get it — parity rule below; on a
+  phone it is the Pin item in the header's ⋯ menu). The
   dialog lists the shortlist as well as the candidates, so at the cap a swap
   happens inside it instead of dead-ending on disabled Pin buttons, and its
   rows hold their order while it is open (`src/lib/pin-picker.ts`) so a toggle
@@ -954,6 +983,7 @@ Prefer **one component with a `variant` prop** over forking files. Existing exam
 - `TrackMilestoneStrip.variant: "desktop" | "mobile"` — `src/components/track/track-milestone-strip.tsx`
 - `TrackLogPane.variant: "desktop" | "mobile"` — `src/components/track/track-log-pane.tsx`
 - `PinTrackButton.variant: "desktop" | "mobile"` — `src/components/track/pin-track-button.tsx`
+- `TrackSunoSection.variant: "desktop" | "mobile"` — `src/components/suno/track-suno-section.tsx`
 
 Variant prop controls sizing (tap targets vs. compact desktop), not behavior. Server actions, optimistic reducers, and data shapes stay shared.
 

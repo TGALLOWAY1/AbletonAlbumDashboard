@@ -14,6 +14,7 @@ import {
   type SessionStats,
 } from "@/components/track-card-parts";
 import {
+  showsSunoMarker,
   trackSunoStatus,
   type TrackWithDetails,
 } from "@/lib/types";
@@ -107,10 +108,12 @@ function MediumRow({ track }: { track: TrackWithDetails }) {
           >
             {track.name}
           </Link>
-          <SunoStatusToggle
-            trackId={track.id}
-            status={trackSunoStatus(track)}
-          />
+          {showsSunoMarker(track) && (
+            <SunoStatusToggle
+              trackId={track.id}
+              status={trackSunoStatus(track)}
+            />
+          )}
           <SunoChip suno={track.sunoExperiment} />
           <TrackStatusBadge status={track.status} />
         </div>

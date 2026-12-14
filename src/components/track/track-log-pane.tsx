@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useOptimistic, useRef, useState, useTransition } from "react";
+import { useMemo, useOptimistic, useState, useTransition } from "react";
 import { format } from "date-fns";
 import { MarkdownBody } from "@/components/markdown-body";
 import {
@@ -17,6 +17,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { FilePicker } from "@/components/ui/file-picker";
 import { VersionItem } from "@/components/audio/version-item";
 import { uploadBounce } from "@/components/audio/upload-bounce";
 import {
@@ -100,7 +101,6 @@ export function TrackLogPane({
   const [filter, setFilter] = useState<Filter>("all");
   const [label, setLabel] = useState("");
   const [file, setFile] = useState<File | null>(null);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [uploading, setUploading] = useState(false);
   const [sunoSourceId, setSunoSourceId] = useState<string | null>(null);
   const { toast } = useToast();
@@ -195,8 +195,6 @@ export function TrackLogPane({
       await uploadBounce({ trackId, file, label });
       setFile(null);
       setLabel("");
-      // The native picker keeps showing the last file unless it is cleared.
-      if (fileInputRef.current) fileInputRef.current.value = "";
     } catch (e) {
       toast((e as Error).message);
     } finally {
@@ -353,9 +351,17 @@ export function TrackLogPane({
         )}
       </div>
 
+      {/* One button until a file is chosen: a label field and an upload
+          button for a file nobody has picked yet were three controls standing
+          in the log's column on every visit. The label is the file's name,
+          offered for editing once there is a file to name. */}
       <div className="shrink-0 border-t border-border px-4 py-3 md:px-5">
-        <div className="flex flex-col gap-2 rounded-md border border-dashed border-border p-3">
-          <div className="grid gap-2 lg:grid-cols-[1fr_auto]">
+        {file ? (
+          <div className="flex flex-col gap-2">
+            <p className="truncate text-xs text-muted-foreground">
+              <AudioLines className="mr-1 inline h-3 w-3" aria-hidden />
+              {file.name}
+            </p>
             <Input
               type="text"
               placeholder="Label — defaults to the file's name"
@@ -363,36 +369,52 @@ export function TrackLogPane({
               maxLength={BOUNCE_LABEL_MAX_LENGTH}
               value={label}
               onChange={(e) => setLabel(e.target.value)}
-              className={variant === "mobile" ? "h-11 text-base" : undefined}
+              className={variant === "mobile" ? "h-11" : undefined}
             />
-            <Input
-              type="file"
+            <div className="flex gap-2">
+              <Button
+                onClick={upload}
+                disabled={uploading}
+                size={variant === "mobile" ? "lg" : "sm"}
+                className="min-w-0 flex-1"
+              >
+                <Upload className="h-4 w-4" />
+                {uploading ? "Uploading…" : "Upload bounce"}
+              </Button>
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  setFile(null);
+                  setLabel("");
+                }}
+                disabled={uploading}
+                size={variant === "mobile" ? "lg" : "sm"}
+              >
+                Cancel
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+            <FilePicker
               accept={AUDIO_ACCEPT}
-              ref={fileInputRef}
               aria-label="Bounce audio file"
-              onChange={(e) => {
-                const picked = e.target.files?.[0] ?? null;
+              label="Add a bounce"
+              icon={<Upload className="h-4 w-4 shrink-0" aria-hidden />}
+              size={variant === "mobile" ? "lg" : "md"}
+              className={variant === "mobile" ? "w-full" : undefined}
+              onFiles={([picked]) => {
                 setFile(picked);
                 // The file's name is the label, shown in the field so it can
-                // still be edited. Cancelling the picker leaves it alone.
-                if (picked) setLabel(bounceLabelFromFileName(picked.name));
+                // still be edited.
+                setLabel(bounceLabelFromFileName(picked.name));
               }}
-              className={variant === "mobile" ? "h-11 text-base" : undefined}
             />
+            <p className="text-xs text-muted-foreground">
+              {AUDIO_FORMAT_HINT} · up to 500MB
+            </p>
           </div>
-          <Button
-            onClick={upload}
-            disabled={!file || uploading}
-            size={variant === "mobile" ? "lg" : "sm"}
-            className="w-full"
-          >
-            <Upload className="h-4 w-4" />
-            {uploading ? "Uploading…" : "Upload a bounce"}
-          </Button>
-          <p className="text-xs text-muted-foreground">
-            {AUDIO_FORMAT_HINT} · up to 500MB
-          </p>
-        </div>
+        )}
       </div>
 
       {suno && (

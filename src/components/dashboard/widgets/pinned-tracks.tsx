@@ -12,7 +12,7 @@ import { resolveSelectedTrack } from "@/lib/dashboard/selection";
 import type { WidgetProps } from "@/lib/dashboard/widgets";
 import { getPinnedTracksCached, listTrackOptionsCached } from "@/lib/data/dashboard";
 import { trackMilestone } from "@/lib/milestones";
-import { isTrackStale, trackSunoStatus } from "@/lib/types";
+import { isTrackStale, showsSunoMarker, trackSunoStatus } from "@/lib/types";
 
 /**
  * The Finish Five pipeline: the pinned shortlist (migration 0027) as a card —
@@ -65,7 +65,9 @@ export async function PinnedTracksWidget({
   for (const track of pinned) {
     controls[track.id] = (
       <>
-        <SunoStatusToggle trackId={track.id} status={trackSunoStatus(track)} />
+        {showsSunoMarker(track) && (
+          <SunoStatusToggle trackId={track.id} status={trackSunoStatus(track)} />
+        )}
         {/* Desktop only, like everywhere else it appears: a file path on
             this machine means nothing on a phone. */}
         {track.als_file_path && (

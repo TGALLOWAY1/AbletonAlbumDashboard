@@ -20,6 +20,7 @@ import {
   type SessionStats,
 } from "@/components/track-card-parts";
 import {
+  showsSunoMarker,
   trackSunoStatus,
   type TrackWithDetails,
 } from "@/lib/types";
@@ -110,13 +111,17 @@ function LargeTile({
                 </Link>
                 <TrackStatusBadge status={track.status} className="mt-1" />
               </div>
-              <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                <SunoStatusToggle
-                  trackId={track.id}
-                  status={trackSunoStatus(track)}
-                />
-                <SunoChip suno={track.sunoExperiment} />
-              </div>
+              {(showsSunoMarker(track) || track.sunoExperiment) && (
+                <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                  {showsSunoMarker(track) && (
+                    <SunoStatusToggle
+                      trackId={track.id}
+                      status={trackSunoStatus(track)}
+                    />
+                  )}
+                  <SunoChip suno={track.sunoExperiment} />
+                </div>
+              )}
               {meta.length > 0 && (
                 <p className="mt-1.5 text-xs font-medium text-foreground/80 tabular-nums">
                   {meta.join(" · ")}
@@ -190,10 +195,12 @@ function MediumTile({ track }: { track: TrackWithDetails }) {
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
-          <SunoStatusToggle
-            trackId={track.id}
-            status={trackSunoStatus(track)}
-          />
+          {showsSunoMarker(track) && (
+            <SunoStatusToggle
+              trackId={track.id}
+              status={trackSunoStatus(track)}
+            />
+          )}
           <SunoChip suno={track.sunoExperiment} />
           <TrackStatusBadge status={track.status} />
         </div>

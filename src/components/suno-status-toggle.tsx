@@ -95,7 +95,7 @@ export function SunoStatusToggle({
         aria-label="Suno status"
       >
         <div className="min-w-0">
-          <p className="text-sm font-medium leading-tight">Suno</p>
+          <p className="text-sm font-medium leading-tight">Suno pass</p>
           <p className="text-xs text-muted-foreground">
             {SUNO_STATUS_LABELS[value]}
           </p>
