@@ -71,7 +71,7 @@ export default async function StepNotesPage({
 
         <header className="flex flex-col gap-2">
           <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            Finishing
+            Workflow step
             {variationRow && (
               <>
                 {" · "}

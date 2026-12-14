@@ -84,8 +84,9 @@ export default async function TrackDetailPage({
       />
 
       <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] xl:grid-cols-[24.5rem_minmax(0,1fr)_23.5rem]">
-        {/* Tasks — plus the finishing checklist, which is the same question
-            ("what is left on this track?") at the hand-off end. */}
+        {/* Tasks — plus the workflow steps: the seven things this studio
+            does to every song on its way through. They are not the finish
+            line's checks; those are the export checklist on /finish. */}
         <section
           id="tasks"
           className="flex min-h-0 flex-col gap-5 overflow-y-auto border-b border-border bg-surface p-5 lg:border-b-0 lg:border-r"
@@ -97,7 +98,7 @@ export default async function TrackDetailPage({
           />
           <div className="flex flex-col gap-2 border-t border-border pt-4">
             <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              Finishing
+              Workflow steps
             </h3>
             <TrackFinishingSteps
               trackId={track.id}

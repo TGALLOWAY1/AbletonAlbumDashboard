@@ -12,7 +12,8 @@ import {
 } from "@/lib/session-kinds";
 import { toStageKey, type StageKey } from "@/lib/task-details";
 import { trackMilestone } from "@/lib/milestones";
-import { FINISHING_STEP_LABELS, type ActionRow, type TrackWithDetails } from "@/lib/types";
+import { openExportChecks } from "@/lib/export-checks";
+import type { ActionRow, TrackWithDetails } from "@/lib/types";
 import {
   arrangementHref,
   paletteHref,
@@ -28,7 +29,7 @@ import {
  * work, say what the session is for.
  *
  * Pure, and it only ever reads what the track already holds — its open
- * tasks, its palette, its sections, its finishing checklist. Where the track
+ * tasks, its palette, its sections, its export checklist. Where the track
  * has nothing to go on the plan says so and names the first step that would
  * give it something ("list the sounds this song needs"), rather than
  * inventing a target. `grounded` is false for those plans so a surface can
@@ -72,7 +73,7 @@ export type PlannerTrack = {
   tasks: PlannerTask[];
   sections: TrackSection[];
   palette: PaletteItem[];
-  /** Labels of the finishing steps still outstanding, in checklist order. */
+  /** Labels of the export checks still unticked, in list order (migration 0044). */
   finishingOpen: string[];
   hasReference: boolean;
   /** Whether there is anything to listen to. Null when not known. */
@@ -121,9 +122,11 @@ export function toPlannerTrack(
     })),
     sections: track.sections,
     palette: track.palette,
-    finishingOpen: track.finishingSteps
-      .filter((s) => s.completedAt == null)
-      .map((s) => FINISHING_STEP_LABELS[s.key]),
+    // The export checklist, not the seven workflow steps: those are how a
+    // song gets made, and "Create Suno variations" is not what stands
+    // between a mixed song and its export. The guard is for a track built
+    // without the field (test fixtures cast partial tracks).
+    finishingOpen: track.exportChecks ? openExportChecks(track.exportChecks) : [],
     hasReference: Boolean(track.reference_name?.trim()),
     hasBounce,
     pendingObservations,
@@ -534,8 +537,8 @@ function planCompletion(track: PlannerTrack, minutes: number): SessionPlan {
     return {
       ...base("completion", minutes, track.id),
       objective: track.finishingOpen[0],
-      reason: `Nothing required is open; ${plural(track.finishingOpen.length, "finishing step")} still unticked.`,
-      definitionOfDone: `"${track.finishingOpen[0]}" is ticked on the finishing checklist.`,
+      reason: `Nothing required is open; ${plural(track.finishingOpen.length, "export check")} still unticked.`,
+      definitionOfDone: `"${track.finishingOpen[0]}" is ticked on the export checklist.`,
       startingAction: `Open the finish line and start on: ${track.finishingOpen[0]}.`,
       tasks: [],
       resources: [finish],
@@ -545,7 +548,7 @@ function planCompletion(track: PlannerTrack, minutes: number): SessionPlan {
   return {
     ...base("completion", minutes, track.id),
     objective: `Export the final version of ${track.name}`,
-    reason: "Nothing required is open and the finishing checklist is ticked through.",
+    reason: "Nothing required is open and the export checklist is ticked through.",
     definitionOfDone: "The final export exists and the song is marked finished.",
     startingAction: "Listen once more start to finish, then export and confirm it on the finish line.",
     tasks: [],

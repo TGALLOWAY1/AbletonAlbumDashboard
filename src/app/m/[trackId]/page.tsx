@@ -134,7 +134,7 @@ export default async function MobileTrackPage({
             <TrackTodoList trackId={track.id} initial={todos} />
             <div className="flex flex-col gap-2 border-t border-border pt-4">
               <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                Finishing
+                Workflow steps
               </h3>
               <TrackFinishingSteps
                 trackId={track.id}

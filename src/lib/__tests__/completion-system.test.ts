@@ -207,7 +207,7 @@ describe("scope and the finish line", () => {
       "1 task not decided",
       "the newest bounce has not been heard",
       "2 observations undecided",
-      "2 finishing steps unticked",
+      "2 export checks unticked",
     ]);
   });
 

@@ -4,6 +4,7 @@ import type { SunoExperimentStatus } from "@/lib/suno";
 import type { TrackSection } from "@/lib/arrangement";
 import type { PaletteItem } from "@/lib/palette";
 import type { EstimatePoint } from "@/lib/estimates";
+import type { ExportChecklist } from "@/lib/export-checks";
 
 export type TrackRow = Database["public"]["Tables"]["tracks"]["Row"];
 export type StageRow = Database["public"]["Tables"]["track_stages"]["Row"];
@@ -423,6 +424,13 @@ export type TrackWithDetails = TrackRow & {
   // record has one genre, not one per track.
   album: { id: string; title: string | null; genre: string | null } | null;
   sunoExperiment: TrackSunoSummary | null;
+  /**
+   * The export checklist as it stands for this song (migration 0044): the
+   * user's list — the built-in one until they write their own — with this
+   * song's ticks. Always present, so a database without the table reads as
+   * the built-ins, unticked.
+   */
+  exportChecks: ExportChecklist;
   /**
    * The user's own estimate of hours left (migration 0040), or null for a
    * track nobody has estimated — which is never the same as zero. Always the

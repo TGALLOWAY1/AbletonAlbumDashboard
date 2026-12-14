@@ -6,6 +6,12 @@ import { countStepNotes } from "@/lib/step-notes";
 import { sectionFromRow, type TrackSection } from "@/lib/arrangement";
 import { paletteItemFromRow, type PaletteItem } from "@/lib/palette";
 import type { EstimatePoint } from "@/lib/estimates";
+import { exportChecklist } from "@/lib/export-checks";
+import {
+  exportTickRowsOrMissing,
+  getExportCheckListCached,
+  type ExportTickRow,
+} from "@/lib/data/export-checks";
 import {
   comparePinPosition,
   finishingStepsFromRows,
@@ -178,6 +184,8 @@ async function attachDetails(tracks: TrackRow[]): Promise<TrackWithDetails[]> {
     estimatesRes,
     sectionsRes,
     paletteRes,
+    exportList,
+    exportTicksRes,
   ] =
     await Promise.all([
       supabase.from("track_stages").select("*").in("track_id", ids),
@@ -238,6 +246,14 @@ async function attachDetails(tracks: TrackRow[]): Promise<TrackWithDetails[]> {
         .in("track_id", ids)
         .order("sort_order", { ascending: true })
         .order("created_at", { ascending: true }),
+      // Migration 0044. The export checklist is one list for every song, so
+      // it is read once (and once per request, across fetchers), then each
+      // song's ticks are laid over it.
+      getExportCheckListCached(),
+      supabase
+        .from("track_export_checks")
+        .select("track_id, check_key, checked_at")
+        .in("track_id", ids),
     ]);
 
   // Stages and tasks are what a track's progress, next step and open count
@@ -368,6 +384,12 @@ async function attachDetails(tracks: TrackRow[]): Promise<TrackWithDetails[]> {
     list.push(paletteItemFromRow(row));
     paletteByTrack.set(row.track_id, list);
   });
+  const exportTicksByTrack = new Map<string, ExportTickRow[]>();
+  exportTickRowsOrMissing(exportTicksRes).forEach((row) => {
+    const list = exportTicksByTrack.get(row.track_id) ?? [];
+    list.push(row);
+    exportTicksByTrack.set(row.track_id, list);
+  });
   const sunoByTrack = new Map<string, TrackSunoSummary>();
   (sunoRes.data ?? []).forEach((e) => {
     sunoByTrack.set(e.track_id, {
@@ -400,6 +422,7 @@ async function attachDetails(tracks: TrackRow[]): Promise<TrackWithDetails[]> {
     estMinutesRemaining: estMinutesByTrack.get(t.id) ?? 0,
     album: (t.album_id && albumById.get(t.album_id)) || null,
     sunoExperiment: sunoByTrack.get(t.id) ?? null,
+    exportChecks: exportChecklist(exportList, exportTicksByTrack.get(t.id) ?? []),
     };
   });
 }

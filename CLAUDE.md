@@ -80,7 +80,9 @@ Run `pnpm typecheck && pnpm lint && pnpm test` before committing.
   hands its observations back as open; a new row would not get them). The
   hold is a promise already made, so an unmount or a hidden page *sends*
   what is still held rather than dropping it.
-- **Every finishing-step row opens its own notes.** The label, date and
+- **Every workflow-step row opens its own notes.** (The seven
+  `track_finishing_steps`; the page calls them "Workflow steps" — see the
+  export checklist under "Completion system".) The label, date and
   chevron on a `TrackFinishingSteps` row are one link to
   `/tracks/[id]/finishing/[stepKey]` (`?variation=<id>` for a variation's run);
   the tick stays a separate control. Notes live in `track_step_notes`
@@ -596,7 +598,7 @@ arranging separable. Everything here arrived in migration 0041.
   `planSession({ track, minutes, kind })` (`src/lib/session-planner.ts`)
   returns an objective, a reason, a starting action, a definition of done,
   the tasks it takes on and links to the relevant workspaces. It reads open
-  tasks, palette gaps, unsettled sections and the finishing checklist —
+  tasks, palette gaps, unsettled sections and the export checklist —
   nothing else — and **never invents a target**: where the track has nothing
   to go on, the plan is the first step that would give it something ("list
   the sounds this song needs") and `grounded` is false, which surfaces show
@@ -770,7 +772,7 @@ here arrived in migration 0043, and none of it is a new dashboard widget.
 - **The finish line is `/tracks/[id]/finish`** — one responsive route, like
   the arrangement and listen pages. Four steps read off the track
   (`finishLine`): resolve what is required, final creative review, technical
-  checks (the existing `TrackFinishingSteps`), export. The first three are
+  checks (the export checklist, below), export. The first three are
   advice. **The only gate is the last: `finishTrack` refuses without
   `exportConfirmed`**, because a song is finished when its audio exists, not
   when a box is ticked. "Mark complete" in the track menu links here for the
@@ -778,7 +780,27 @@ here arrived in migration 0043, and none of it is a new dashboard widget.
   (optionally `final_version_id`), and the page then offers the freed slot
   to the next song (`nextPinCandidates`: least estimated work first,
   unestimated last). Reopening clears the date.
-- The finishing checklist is rendered by the page beside `FinishWorkspace`,
+- **The export checklist is the user's own list, and the ticks are the
+  song's** (migration 0044, `src/lib/export-checks.ts`,
+  `ExportChecklist`). `export_checks` holds the list — one per owner, the
+  same for every song, edited as a draft in a dialog on the finish page —
+  and **no rows means the built-in seven** (`DEFAULT_EXPORT_CHECKS`: mono,
+  clipping, loudness, heads and tails, formats, naming, project collected),
+  the dashboard's "no rows is a valid state" rule. `track_export_checks`
+  holds one row per ticked check, keyed by the check's text `key` with **no
+  foreign key to the list**: a save replaces the list's rows, so a rename
+  keeps its tick (the key is kept) and a check removed and later put back
+  by "Reset" finds its tick still there. `attachDetails` puts
+  `exportChecks` on every `TrackWithDetails`; the finish line's step 3, the
+  planner's completion plan and the Stage Workspace's Finish view all read
+  that one field. Reads degrade to the built-in list, unticked; writes
+  return `MIGRATION_0044_MISSING_MESSAGE`.
+- **The seven `track_finishing_steps` are "Workflow steps" now**, on both
+  track pages, and are no longer part of the finish line. They were never
+  export checks (stems, vocals, a video); step notes and variations hang
+  off them, so they stay where they were under a name that says what they
+  are. Do not point the finish line back at `TrackFinishingSteps`.
+- The export checklist is rendered by the page beside `FinishWorkspace`,
   not passed into it as a node: a server-rendered element handed to that
   client component as a prop raised a false "unique key" warning.
 - **The estimate trend is read off the log that already exists**

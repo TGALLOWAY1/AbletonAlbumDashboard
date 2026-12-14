@@ -3,7 +3,7 @@ import { BackLink } from "@/components/back-link";
 import { EstimateTrendChart } from "@/components/completion/estimate-trend-chart";
 import { FinishWorkspace } from "@/components/completion/finish-workspace";
 import { HoursRemainingButton } from "@/components/completion/hours-remaining-button";
-import { TrackFinishingSteps } from "@/components/track-finishing-steps";
+import { ExportChecklist } from "@/components/completion/export-checklist";
 import { EstimateTrendLine } from "@/components/completion/estimate-trend-line";
 import {
   completionModeSince,
@@ -40,7 +40,7 @@ export const dynamic = "force-dynamic";
  * and listen pages; only the back link is decided per user agent. Everything
  * the page prints is read off the track as it stands: the scope from its open
  * tasks' priorities, the four steps from tasks, listens, observations and the
- * finishing checklist, the trend from the estimate log. Nothing is stored
+ * export checklist, the trend from the estimate log. Nothing is stored
  * about "progress toward finished" and nothing is a percentage.
  */
 export default async function FinishPage({ params }: { params: Promise<{ id: string }> }) {
@@ -65,7 +65,6 @@ export default async function FinishPage({ params }: { params: Promise<{ id: str
   const since = completionModeSince(track);
   const scope = scopeOf(open);
   const heard = listening.get(track.id);
-  const checksOpen = track.finishingSteps.filter((s) => s.completedAt == null).length;
   const line = finishLine({
     scope,
     pendingObservations: pendingObservations(observations).length,
@@ -73,8 +72,8 @@ export default async function FinishPage({ params }: { params: Promise<{ id: str
       latestBounceAt: heard?.latestBounceAt ?? null,
       lastListenedAt: heard?.lastListenedAt ?? null,
     },
-    checksOpen,
-    checksTotal: track.finishingSteps.length,
+    checksOpen: track.exportChecks.open,
+    checksTotal: track.exportChecks.total,
     finished,
   });
   const change = scopeChange({ since, open, completed, parked });
@@ -117,19 +116,19 @@ export default async function FinishPage({ params }: { params: Promise<{ id: str
         maxPinned={MAX_PINNED_TRACKS}
       />
 
-      {/* The finishing checklist is the page's own section (step 3 links to
-          #checks): it is a server-rendered node, and the workspace above is a
-          client component with no reason to carry it. */}
+      {/* The export checklist is the page's own section (step 3 links to
+          #checks), rendered beside the workspace rather than handed into it:
+          a server-rendered element passed to that client component as a prop
+          raised a false "unique key" warning. */}
       <section id="checks" aria-labelledby="checks-heading" className="scroll-mt-20">
         <h2 id="checks-heading" className="mb-2 text-sm font-semibold">
           Technical checks
         </h2>
         <div className="rounded-xl border border-border bg-surface p-4">
-          <TrackFinishingSteps
+          <ExportChecklist
             trackId={track.id}
-            steps={track.finishingSteps}
-            variations={track.variations}
-            variant={mobile ? "card" : "compact"}
+            checklist={track.exportChecks}
+            readOnly={finished}
           />
         </div>
       </section>
