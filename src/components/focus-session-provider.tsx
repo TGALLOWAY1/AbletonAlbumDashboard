@@ -28,6 +28,12 @@ export type SessionBrief = {
    * runner to keep in view; the tasks themselves live on the track.
    */
   items?: string[];
+  /**
+   * The plan's objective as it was at Start. The `goal` can be retyped while
+   * the session runs; this cannot, so the runner draws the same plan parts
+   * after Start that it drew before (`planDetailRows` compares against it).
+   */
+  objective?: string;
 };
 
 function readBrief(raw: unknown): SessionBrief | null {
@@ -49,6 +55,7 @@ function readBrief(raw: unknown): SessionBrief | null {
     startingAction: b.startingAction,
     resources,
     ...(items.length > 0 ? { items } : {}),
+    ...(typeof b.objective === "string" && b.objective ? { objective: b.objective } : {}),
   };
 }
 

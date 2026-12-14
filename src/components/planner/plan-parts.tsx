@@ -16,6 +16,7 @@ import {
   SESSION_KINDS,
   type SessionKind,
 } from "@/lib/session-kinds";
+import { planDetailRows } from "@/lib/session-vocabulary";
 import { cn } from "@/lib/utils";
 
 /**
@@ -282,9 +283,10 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 }
 
 /**
- * Everything a plan says beyond its objective: the expected output, how to
- * tell it is done, the first move, the tasks it takes on, the kind's rule and
- * where the relevant material is.
+ * What a plan says beyond its objective: the first move, the expected
+ * output, the kind's rule and where the relevant material is — plus how to
+ * tell it is done and the tasks it takes on, when those say something the
+ * objective did not (`planDetailRows`).
  */
 export function PlanDetails({
   plan,
@@ -292,19 +294,20 @@ export function PlanDetails({
 }: {
   plan: Pick<
     SessionPlan,
-    "output" | "definitionOfDone" | "startingAction" | "tasks" | "resources" | "rule"
+    "objective" | "output" | "definitionOfDone" | "startingAction" | "tasks" | "resources" | "rule"
   >;
   className?: string;
 }) {
+  const rows = planDetailRows(plan);
   return (
     <dl className={cn("flex flex-col gap-2.5", className)}>
       <Row label="Start by">{plan.startingAction}</Row>
-      <Row label="Done when">{plan.definitionOfDone}</Row>
+      {rows.doneWhen && <Row label="Done when">{rows.doneWhen}</Row>}
       <Row label="Expected output">{plan.output}</Row>
-      {plan.tasks.length > 0 && (
-        <Row label={plan.tasks.length === 1 ? "Task" : "Tasks"}>
+      {rows.tasks.length > 0 && (
+        <Row label={rows.tasksLabel}>
           <ul className="flex list-disc flex-col gap-0.5 pl-4">
-            {plan.tasks.map((task) => (
+            {rows.tasks.map((task) => (
               <li key={task.id}>{task.description}</li>
             ))}
           </ul>

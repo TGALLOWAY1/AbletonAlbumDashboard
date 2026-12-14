@@ -594,6 +594,31 @@ arranging separable. Everything here arrived in migration 0041.
   history and can be renamed. A kind rides in `FocusSessionProvider`
   (`kind`, plus a `brief` of done-when / first move / links) and is saved by
   `completeSession`; on a pre-0041 database the session is saved without it.
+- **A session is asked what it is for once.** The app has three vocabularies
+  for it — the nine kinds, the user's own `session_types`, and the ten
+  logging activities of the wrap-up's time split — and
+  `src/lib/session-vocabulary.ts` is the only file that knows how they line
+  up. The kind is the one that is picked; the other two follow. A planned
+  session's type is the user's type whose *name* means that kind
+  (`sessionTypeForKind` — types are renamable, so there is no id to join
+  on), set by the runner at Start and again in `completeSession` for the
+  surfaces with no picker at all (the planner widget, the refinement
+  workspace). The runner draws the type picker only when nothing else says
+  what the session is (`asksSessionType`: "No plan" before Start, a session
+  with no kind after). A `?type=` that arrives on a song's runner is read as
+  the kind it means; one that means none opens with no plan, picker on
+  screen. The wrap-up's split is pre-filled from the kind
+  (`activityPrefill`) until it is edited — derived, not copied at mount,
+  like the carried notes. **Both mappings may say "nothing matches"**: four
+  kinds have an activity, and a kind with no matching type is saved untyped.
+  Do not make either guess — a guess is written into the history as if the
+  user had said it.
+- **A plan prints its "Done when" and task list only when they add
+  something** (`planDetailRows`). A definition of done that is just "the
+  task is ticked off", and a task list that repeats the objective, are
+  dropped; the tasks that come after the objective are listed as "Then".
+  The running session carries the plan's objective and tasks in its brief
+  so the card reads the same after Start as before.
 - **The planner is a pure function of what the track already holds.**
   `planSession({ track, minutes, kind })` (`src/lib/session-planner.ts`)
   returns an objective, a reason, a starting action, a definition of done,

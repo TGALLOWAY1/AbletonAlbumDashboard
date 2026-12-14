@@ -28,8 +28,10 @@ import {
 } from "./session-handoff-card";
 import {
   PRODUCTION_ACTIVITIES,
+  PRODUCTION_ACTIVITY_LABELS,
   type ProductionActivityKey,
 } from "@/lib/production-activities";
+import { activityPrefill } from "@/lib/session-vocabulary";
 import {
   type SessionTypeRow,
   type TrackRow,
@@ -134,7 +136,11 @@ export function SessionLogPage({
     return { startedAt: started, endedAt: ended };
   });
 
-  const [activities, setActivities] = useState<ActivityState>(EMPTY_ACTIVITIES);
+  // The time split, once someone has touched it. Until then it is read off
+  // the session (below), not copied in at mount: a hard reload restores the
+  // session after this page's first render, the same reason the carried
+  // notes are derived.
+  const [activityEdits, setActivityEdits] = useState<ActivityState | null>(null);
   const [goalAchieved, setGoalAchieved] = useState<boolean | null>(null);
   const [progressImpact, setProgressImpact] = useState<number | null>(null);
   const [enjoyment, setEnjoyment] = useState<number | null>(null);
@@ -242,6 +248,25 @@ export function SessionLogPage({
   };
 
   const sessionMinutes = Math.round(ctx.accumulatedMs / 60_000);
+
+  // A planned session already said what it was for. Its time is filed under
+  // the activity that kind means (`session-vocabulary.ts`) unless the split
+  // is opened and changed — the kinds with no such activity stay empty.
+  const prefill = useMemo(
+    () => activityPrefill(ctx.kind, sessionMinutes),
+    [ctx.kind, sessionMinutes],
+  );
+  const seededActivities: ActivityState = useMemo(
+    () =>
+      prefill
+        ? { ...EMPTY_ACTIVITIES, [prefill.key]: { minutes: prefill.minutes, note: "" } }
+        : EMPTY_ACTIVITIES,
+    [prefill],
+  );
+  const activities = activityEdits ?? seededActivities;
+  const setActivities = (update: (prev: ActivityState) => ActivityState) =>
+    setActivityEdits((prev) => update(prev ?? seededActivities));
+
   const totalTracked = useMemo(
     () =>
       PRODUCTION_ACTIVITIES.reduce(
@@ -258,7 +283,7 @@ export function SessionLogPage({
     setActivities((prev) => ({ ...prev, [key]: { ...prev[key], ...patch } }));
   };
 
-  const resetActivities = () => setActivities(EMPTY_ACTIVITIES);
+  const resetActivities = () => setActivityEdits(EMPTY_ACTIVITIES);
 
   // One-tap logging: assign the whole session to a single activity. The grid
   // below stays available for fine-tuning longer sessions.
@@ -569,7 +594,9 @@ export function SessionLogPage({
                 <div>
                   <h2 className="text-base font-semibold">How did you spend your time?</h2>
                   <p className="mt-0.5 text-sm text-muted-foreground">
-                    Tap what you mostly did, or break it down below.
+                    {prefill && activityEdits == null
+                      ? `Filed under ${PRODUCTION_ACTIVITY_LABELS[prefill.key]}, from the session's plan. Change it if the time went elsewhere.`
+                      : "Tap what you mostly did, or break it down below."}
                   </p>
                 </div>
                 <Button

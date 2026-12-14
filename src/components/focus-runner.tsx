@@ -42,6 +42,7 @@ import {
 import { cn } from "@/lib/utils";
 import { APP_CHROME } from "@/lib/layout-chrome";
 import type { PlannerTrack } from "@/lib/session-planner";
+import { kindForSessionType, sessionTypeIdForPlan } from "@/lib/session-vocabulary";
 import type { StudioAsset } from "@/lib/studio-assets";
 
 export function FocusRunner({
@@ -80,10 +81,21 @@ export function FocusRunner({
   // an expected output by default. "No plan" puts back the open-ended runner
   // this page has always been, which is also how a track-less session opens
   // unless a kind came with it.
-  const [planning, setPlanning] = useState(initialKind != null || plannerTrack != null);
+  //
+  // A session type that arrived with the page (`?type=`, carried across a
+  // track switch) is a choice already made, and while a plan is showing the
+  // type picker is not. So on a song the type is read as the kind it means
+  // ("Mixing" plans a mixing session), and one that means no kind — the
+  // user's own "Drum & Bass Design" — opens with no plan, where its picker
+  // is on screen. Never silently dropped.
+  const typeKind = plannerTrack && sessionType ? kindForSessionType(sessionType.name) : null;
+  const startingKind = initialKind ?? typeKind;
+  const [planning, setPlanning] = useState(
+    initialKind != null || (plannerTrack != null && (sessionType == null || typeKind != null)),
+  );
   const planner = useSessionPlan({
     track: plannerTrack,
-    initialKind,
+    initialKind: startingKind,
     initialMinutes,
     assets: studioAssets,
   });
@@ -157,9 +169,20 @@ export function FocusRunner({
   ]);
 
   const handleTrackChange = (nextId: string | null) => {
+    const running = pageOwnsSession && ctx.phase !== "idle";
+    // A running session with a kind answers to the kind, not to a type the
+    // page is no longer showing: one that is about a song cannot lose it.
+    if (running && ctx.kind && nextId === null && SESSION_KIND_INFO[ctx.kind].needsTrack) {
+      toast(
+        `${SESSION_KIND_INFO[ctx.kind].label} sessions are about one song — stop this one to start a session without a track.`,
+      );
+      return;
+    }
+    // The type only has a say while it is on screen (see `asksSessionType`).
+    const typeDecides = running ? ctx.kind == null : !planning;
     const result = resolveTrackSelection({
       nextTrackId: nextId,
-      sessionTypeRequiresTrack: effectiveSessionType?.requires_track ?? false,
+      sessionTypeRequiresTrack: typeDecides && (effectiveSessionType?.requires_track ?? false),
       sessionTypeName: effectiveSessionType?.name,
     });
     if (!result.allowed) {
@@ -170,7 +193,7 @@ export function FocusRunner({
     // URL — patch it before navigating so the new page recognizes ownership
     // (and keeps ticking) the instant it mounts, instead of a frame where it
     // looks like a session running "elsewhere".
-    if (pageOwnsSession && ctx.phase !== "idle") {
+    if (running) {
       const nextTrack = nextId ? (tracks?.find((t) => t.id === nextId) ?? null) : null;
       ctx.setTrack(nextId, nextTrack?.name ?? null);
       replaceRoute(router, pathname, result.path);
@@ -208,8 +231,9 @@ export function FocusRunner({
   /** Start this page's session. False when something stopped it (and said so). */
   const start = (): boolean => {
     // A session type flagged requires_track can't run track-less from
-    // /focus/new.
-    if (!track && effectiveSessionType?.requires_track) {
+    // /focus/new. Only asked of a type the user can see: with a plan showing
+    // the type follows the kind, and the kind has its own check below.
+    if (!planning && !track && effectiveSessionType?.requires_track) {
       toast(`${effectiveSessionType.name} sessions require a track.`);
       return false;
     }
@@ -218,7 +242,17 @@ export function FocusRunner({
         toast(`${SESSION_KIND_INFO[planner.kind].label} sessions are about one song — pick a track first.`);
         return false;
       }
-      planner.start({ sessionTypeId: effectiveSessionType?.id ?? null });
+      // A planned session is asked what it is for once. Its type — the
+      // colour it takes in the history — follows from the kind.
+      const onTrack = track != null && planner.plan.trackId != null;
+      planner.start({
+        sessionTypeId: sessionTypeIdForPlan({
+          kind: planner.kind,
+          types: sessionTypes ?? [],
+          pickedTypeId: pendingSessionTypeId,
+          hasTrack: onTrack,
+        }),
+      });
       // An open-ended kind (Create, Build, Perform) runs without a track, so
       // its session belongs to the track-less runner, not this track's page.
       if (track && planner.plan.trackId == null) replaceRoute(router, pathname, "/focus/new");
@@ -287,6 +321,13 @@ export function FocusRunner({
   const goal = pageOwnsSession ? ctx.goal : "";
 
   const headline = track?.name ?? effectiveSessionType?.name ?? "Focus";
+
+  // The session type is asked for only when nothing else says what the
+  // session is: under "No plan" before Start, and during a session that was
+  // started without a kind. A planned session's type follows its kind
+  // (`session-vocabulary.ts`), so asking again would be the same question in
+  // a second vocabulary.
+  const asksSessionType = phase === "idle" ? !planning : ctx.kind == null;
 
   // The arrangement follows the page's own width, not the viewport's — the
   // sidebar takes 16rem of a desktop window. Under 56rem (`@4xl`) this is the
@@ -461,6 +502,7 @@ export function FocusRunner({
                 </h2>
                 <PlanDetails
                   plan={{
+                    objective: ctx.brief?.objective ?? ctx.goal,
                     output: SESSION_KIND_INFO[ctx.kind].output,
                     definitionOfDone: ctx.brief?.definitionOfDone ?? SESSION_KIND_INFO[ctx.kind].doneWhen,
                     startingAction: ctx.brief?.startingAction ?? "Open the project and begin.",
@@ -542,7 +584,7 @@ export function FocusRunner({
               className="md:flex-1"
             />
           )}
-          {sessionTypes && sessionTypes.length > 0 && (
+          {asksSessionType && sessionTypes && sessionTypes.length > 0 && (
             <div className="flex min-w-0 flex-col gap-1 md:flex-1">
               <SessionTypePicker
                 types={sessionTypes}
