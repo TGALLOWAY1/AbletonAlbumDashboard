@@ -1,0 +1,48 @@
+{
+  // The local stack: a throwaway copy of the hosted project's moving parts,
+  // run in Docker by `supabase start`. It exists so the migrations in
+  // ./migrations can be applied from zero and the browser tests in /e2e can
+  // run against a real Postgres, PostgREST, Auth and Storage — the same
+  // services production talks to — instead of a stand-in.
+  //
+  // Nothing here describes or changes the hosted project. Only what differs
+  // from the CLI's defaults is listed; `supabase init --force` prints the
+  // full set. See docs/testing.md.
+  "$schema": "https://supabase.com/schemas/config/v1.json",
+  "project_id": "finish-five",
+  "api": {
+    "enabled": true,
+    "port": 54321,
+    "schemas": ["public"],
+    "max_rows": 1000
+  },
+  "db": {
+    "port": 54322,
+    // The hosted project runs Postgres 17. Keep this in step with it: a
+    // migration that only works on one major version should fail here first.
+    "major_version": 17,
+    "migrations": { "enabled": true },
+    "seed": { "enabled": false }
+  },
+  // Storage and Auth are on because the migrations write to their schemas
+  // (buckets, storage policies, `auth.users`) and the sign-in gate is part
+  // of what the browser tests exercise.
+  "storage": {
+    "enabled": true,
+    "file_size_limit": "100MiB",
+    "s3_protocol": { "enabled": false },
+    "vector": { "enabled": false }
+  },
+  "auth": {
+    "enabled": true,
+    "site_url": "http://127.0.0.1:3210",
+    "enable_signup": true,
+    "email": { "enable_confirmations": false }
+  },
+  // Not used by the app, so not started: a faster boot and fewer images.
+  "realtime": { "enabled": false },
+  "studio": { "enabled": false },
+  "local_smtp": { "enabled": false },
+  "edge_runtime": { "enabled": false },
+  "analytics": { "enabled": false }
+}
