@@ -94,17 +94,3 @@ export async function unarchiveSessionType(id: string) {
   if (error) throw error;
   REVALIDATE();
 }
-
-export async function reorderSessionTypes(orderedIds: string[]) {
-  const supabase = getServerSupabase();
-  await Promise.all(
-    orderedIds.map((id, i) =>
-      supabase
-        .from("session_types")
-        .update({ sort_order: i })
-        .eq("id", id)
-        .eq("owner_id", OWNER_ID),
-    ),
-  );
-  REVALIDATE();
-}

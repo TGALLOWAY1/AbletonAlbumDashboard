@@ -66,6 +66,3 @@ export async function getSessionStarters():Promise<StarterSnapshot> {
     throw error;
   }
 }
-export async function getSessionStarter(id:string):Promise<SessionStarter|null> {
-  return (await getSessionStarters()).starters.find(s=>s.id===id)??null;
-}

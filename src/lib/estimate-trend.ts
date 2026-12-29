@@ -93,12 +93,6 @@ export function spanText(sinceIso: string, now: Date): string {
   return `${Math.round(days / 30)} months`;
 }
 
-export const TREND_LABELS: Record<TrendDirection, string> = {
-  converging: "Converging",
-  flat: "Holding steady",
-  growing: "Growing in scope",
-};
-
 /**
  * One line for a card: "Down 3 h in 2 weeks", "Holding at ~6 h for 3 weeks",
  * "Up 2 h in 9 days". Null when there is nothing to say yet.

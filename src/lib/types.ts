@@ -7,7 +7,6 @@ import type { EstimatePoint } from "@/lib/estimates";
 import type { ExportChecklist } from "@/lib/export-checks";
 
 export type TrackRow = Database["public"]["Tables"]["tracks"]["Row"];
-export type StageRow = Database["public"]["Tables"]["track_stages"]["Row"];
 export type FinishingStepRow =
   Database["public"]["Tables"]["track_finishing_steps"]["Row"];
 export type TrackVariationRow =
@@ -162,39 +161,6 @@ export function nextSunoStatus(current: SunoStatus): SunoStatus {
   return SUNO_STATUSES[(index + 1) % SUNO_STATUSES.length];
 }
 
-export const STAGE_KEYS = [
-  "idea",
-  "sound_design",
-  "arrangement",
-  "mixing",
-  "mastering",
-] as const;
-export type StageKey = (typeof STAGE_KEYS)[number];
-
-export const STAGE_LABELS: Record<StageKey, string> = {
-  idea: "Idea / Concept",
-  sound_design: "Sound Design",
-  arrangement: "Arrangement",
-  mixing: "Mixing",
-  mastering: "Mastering",
-};
-
-/**
- * The same five stages, named to survive a phone.
- *
- * Five columns across a 390px screen leave roughly 55px each, which the full
- * labels overflow — the mobile stage strip used to render "Arrangement…" and
- * lose the word it was abbreviating. These are picked to fit whole; the long
- * form still goes to the accessible name.
- */
-export const STAGE_SHORT_LABELS: Record<StageKey, string> = {
-  idea: "Idea",
-  sound_design: "Sound",
-  arrangement: "Arrange",
-  mixing: "Mix",
-  mastering: "Master",
-};
-
 /**
  * The hand-off checklist every track goes through once the music is done —
  * fixed jobs, the same list for every track, shown straight on the large
@@ -210,9 +176,9 @@ export const STAGE_SHORT_LABELS: Record<StageKey, string> = {
  * core elements from bounces of what exists, and get ChatGPT mixing tips for
  * tonal balance — then stems/MIDI and Ableton cleanup close the track out.
  *
- * Separate from `STAGE_KEYS`: stages are the creative arc and their average is
- * the track's progress percentage, while these are housekeeping that says
- * nothing about how finished the music is. Array order is the order they are
+ * Separate from the milestone: that is the kind of creative work a song
+ * still needs, while these are housekeeping that says nothing about how
+ * finished the music is. Array order is the order they are
  * rendered and the order they are done in. Keep in sync with the check
  * constraint, last widened in supabase/migrations/0030_suno_workflow_steps.sql
  * (finishing-steps.test.ts asserts it).
@@ -409,7 +375,6 @@ export type TrackSunoSummary = {
  * a second copy of a row that is already in the list.
  */
 export type TrackWithDetails = TrackRow & {
-  stages: StageRow[];
   // Always every FINISHING_STEP_KEYS entry (see `finishingStepsFromRows`) so
   // the card can draw the checklist without a length check.
   finishingSteps: FinishingStep[];
@@ -447,23 +412,3 @@ export type TrackWithDetails = TrackRow & {
    */
   palette: PaletteItem[];
 };
-
-export function progressFromStages(stages: StageRow[]): number {
-  if (stages.length === 0) return 0;
-  const total = stages.reduce((acc, s) => {
-    if (s.percent != null) return acc + s.percent;
-    return acc + (s.complete ? 100 : 0);
-  }, 0);
-  return Math.round(total / stages.length);
-}
-
-// Human-readable current stage: the first incomplete stage in workflow order.
-// Falls back to the final stage label once everything is complete.
-export function currentStageLabel(stages: StageRow[]): string {
-  for (const key of STAGE_KEYS) {
-    const stage = stages.find((s) => s.stage_key === key);
-    const done = stage?.complete || (stage?.percent ?? 0) >= 100;
-    if (!done) return STAGE_LABELS[key];
-  }
-  return STAGE_LABELS[STAGE_KEYS[STAGE_KEYS.length - 1]];
-}

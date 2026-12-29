@@ -67,14 +67,13 @@ describe("the dashboard before the first song", () => {
   });
 });
 
-describe("built-in sample templates are not offered as the user's own", () => {
+describe("the built-in sample templates are gone, not hidden", () => {
   it("has no Templates nav item", () => {
     expect(NAV_ITEMS.map((item) => item.href)).not.toContain("/templates");
   });
 
-  it("keeps them out of the studio's assets", () => {
+  it("offers nothing from them as a studio asset", () => {
     const assets = code("src/lib/data/studio-assets.ts");
-    expect(assets).not.toContain("@/lib/data/templates");
     expect(assets).not.toContain("/templates/");
   });
 

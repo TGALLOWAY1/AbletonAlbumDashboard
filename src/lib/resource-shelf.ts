@@ -56,9 +56,6 @@ export function readRating(value: unknown): ResourceRating | null {
  */
 export const MAX_PINNED_RESOURCES = 12;
 
-/** Heading used wherever archived resources are shown as a shelf. */
-export const LEARNED_SHELF_LABEL = "Learned";
-
 export function isArchived(resource: ResourceItem): boolean {
   return Boolean(resource.archivedAt);
 }

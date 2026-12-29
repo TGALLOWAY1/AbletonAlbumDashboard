@@ -42,10 +42,6 @@ export const ENERGY_LABELS: Record<Energy, string> = {
   high: "High",
 };
 
-export function isEnergy(value: unknown): value is Energy {
-  return typeof value === "string" && (ENERGY_LEVELS as readonly string[]).includes(value);
-}
-
 export type SessionRecommendation = {
   kind: SessionKind;
   plan: SessionPlan;

@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   STARTER_SECTIONS,
@@ -30,7 +32,7 @@ import {
   MILESTONE_DONE_WHEN,
   MILESTONE_KEYS,
   MILESTONE_LABELS,
-  milestoneFromStages,
+  milestoneFromLegacyStages,
   toMilestoneKey,
   trackMilestone,
 } from "@/lib/milestones";
@@ -64,22 +66,80 @@ describe("milestones", () => {
     expect(toMilestoneKey("constructor")).toBeNull();
   });
 
-  it("suggests the first unfinished stage for a track that never chose", () => {
-    const stages = [
-      { stage_key: "idea", complete: true, percent: 100 },
-      { stage_key: "sound_design", complete: false, percent: 100 },
-      { stage_key: "arrangement", complete: false, percent: 40 },
-    ];
-    expect(milestoneFromStages(stages)).toBe("arrangement");
-    expect(milestoneFromStages([])).toBe("ideation");
+  it("reads a track nobody has pointed anywhere as the start", () => {
+    expect(trackMilestone({ milestone: "mixing" })).toBe("mixing");
+    expect(trackMilestone({ milestone: null })).toBe("ideation");
+    // A database without 0040 has no column: undefined reads as "not chosen".
+    expect(trackMilestone({})).toBe("ideation");
+    expect(trackMilestone({ milestone: "nonsense" })).toBe("ideation");
+  });
+});
+
+// The five percentage bars are retired. Migration 0046 stores what they
+// implied in `tracks.milestone`; until a database has run it, the loader asks
+// the same question of the old rows for a track with no milestone. Two
+// spellings of one rule — SQL and TypeScript — so they are checked against
+// each other.
+describe("the milestone the retired stage bars imply", () => {
+  const stage = (stage_key: string, percent: number | null, complete = false) => ({
+    stage_key,
+    complete,
+    percent,
   });
 
-  it("prefers the chosen milestone, in either direction, over the suggestion", () => {
-    const stages = [{ stage_key: "idea", complete: false, percent: 0 }];
-    expect(trackMilestone({ milestone: "mixing", stages })).toBe("mixing");
-    // A database without 0040 has no column: undefined reads as "not chosen".
-    expect(trackMilestone({ stages })).toBe("ideation");
-    expect(trackMilestone({ milestone: "nonsense", stages })).toBe("ideation");
+  it("is the first stage that is missing or not finished", () => {
+    expect(
+      milestoneFromLegacyStages([
+        stage("idea", 100, true),
+        stage("sound_design", 100),
+        stage("arrangement", 40),
+      ]),
+    ).toBe("arrangement");
+    expect(milestoneFromLegacyStages([])).toBe("ideation");
+    // A later stage being finished does not skip an earlier one that is not.
+    expect(milestoneFromLegacyStages([stage("mixing", 100, true)])).toBe("ideation");
+  });
+
+  it("is Finish once all five are done, and never Refinement", () => {
+    const keys = ["idea", "sound_design", "arrangement", "mixing", "mastering"];
+    expect(milestoneFromLegacyStages(keys.map((k) => stage(k, null, true)))).toBe("finish");
+    for (let done = 0; done <= keys.length; done++) {
+      const rows = keys.map((k, i) => stage(k, i < done ? 100 : 0));
+      expect(milestoneFromLegacyStages(rows)).not.toBe("refinement");
+    }
+  });
+
+  it("is the mapping migration 0046 writes", () => {
+    const sql = readFileSync(
+      path.resolve(__dirname, "../../../supabase/migrations/0046_milestone_from_stages.sql"),
+      "utf8",
+    );
+    const rows = [...sql.matchAll(/\((\d),\s*'([a-z_]+)',\s*'([a-z_]+)'\)/g)].map((m) => ({
+      pos: Number(m[1]),
+      stage: m[2],
+      milestone: m[3],
+    }));
+    expect(rows.map((r) => r.pos)).toEqual([1, 2, 3, 4, 5]);
+    rows.forEach((row, index) => {
+      // Everything before this stage finished, this one and the rest not.
+      const stages = rows.map((r, i) => stage(r.stage, i < index ? 100 : 0));
+      expect(milestoneFromLegacyStages(stages)).toBe(row.milestone);
+    });
+    // All five finished falls through to the SQL's coalesce.
+    expect(sql).toMatch(/\),\s*'finish'\s*\)\s*where t\.milestone is null/);
+  });
+
+  it("is read only for tracks with no milestone, and tolerates the table being gone", () => {
+    const loader = readFileSync(path.resolve(__dirname, "../data/tracks.ts"), "utf8");
+    const fn = loader.slice(
+      loader.indexOf("async function suggestLegacyMilestones"),
+      loader.indexOf("async function attachDetails"),
+    );
+    expect(fn).toContain("toMilestoneKey(t.milestone) == null");
+    expect(fn).toContain("if (unset.length === 0) return suggested;");
+    expect(fn).toContain("if (isMissingTable(error)) return suggested;");
+    // Nothing else in the app reads the table.
+    expect(loader.match(/from\("track_stages"\)/g)).toHaveLength(1);
   });
 });
 

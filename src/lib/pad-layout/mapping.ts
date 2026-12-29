@@ -41,11 +41,9 @@
 
 export const MIDI_NOTE_MIN = 0;
 export const MIDI_NOTE_MAX = 127;
-export const MIDI_NOTE_COUNT = 128;
 
 export const GRID_ROWS = 8;
 export const GRID_COLS = 8;
-export const PAD_COUNT = GRID_ROWS * GRID_COLS;
 
 /** The Drum Rack's own page: 4 cells wide, 4 tall. */
 export const RACK_COLS = 4;

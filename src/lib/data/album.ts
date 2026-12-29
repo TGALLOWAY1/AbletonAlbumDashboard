@@ -41,24 +41,6 @@ export async function isAlbumsTableMissing(): Promise<boolean> {
   return false;
 }
 
-export async function getActiveAlbum(): Promise<AlbumRow | null> {
-  const supabase = getServerSupabase();
-  const { data, error } = await supabase
-    .from("albums")
-    .select("*")
-    .eq("owner_id", OWNER_ID)
-    .eq("is_active", true)
-    .maybeSingle();
-  if (error) {
-    if (isMissingRelation(error)) {
-      warnMissingAlbumsOnce();
-      return null;
-    }
-    throw error;
-  }
-  return data;
-}
-
 export async function getAlbum(id: string): Promise<AlbumRow | null> {
   const supabase = getServerSupabase();
   const { data, error } = await supabase

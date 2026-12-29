@@ -31,7 +31,6 @@ function track(overrides: Partial<TrackWithDetails>): TrackWithDetails {
     suno_status: "todo",
     tags: [],
     updated_at: "2026-01-01T00:00:00Z",
-    stages: [],
     nextTask: null,
     openTaskCount: 0,
     completedTaskCount: 0,

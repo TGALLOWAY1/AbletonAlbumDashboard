@@ -2,9 +2,7 @@ import Link from "next/link";
 import { Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { getPinnedTracks, getTracksByStatus } from "@/lib/data/tracks";
-import { getSessionCountsByTrackSince } from "@/lib/data/sessions";
 import { getSessionTypes } from "@/lib/data/session-types";
-import { recommendTrack } from "@/lib/recommend";
 import { formatHoursRemaining } from "@/lib/estimates";
 import { MILESTONE_SHORT_LABELS, trackMilestone } from "@/lib/milestones";
 import { logSupabaseError } from "@/lib/supabase/log-error";
@@ -12,8 +10,7 @@ import { SidebarFocusLink } from "@/components/sidebar-focus-link";
 import { StartSessionButton } from "@/components/start-session-button";
 
 /**
- * The three reads behind the recommendation, or null when any of them
- * failed.
+ * The reads behind the panel, or null when any of them failed.
  *
  * This panel is root-layout chrome, rendered on every page (and on the
  * server for phones too, where CSS hides it). A throw here has no page
@@ -26,13 +23,12 @@ import { StartSessionButton } from "@/components/start-session-button";
  */
 async function loadFocusPanel() {
   try {
-    const [pinned, active, sessionTypes, recentCounts] = await Promise.all([
+    const [pinned, active, sessionTypes] = await Promise.all([
       getPinnedTracks(),
       getTracksByStatus("active"),
       getSessionTypes(),
-      getSessionCountsByTrackSince(7),
     ]);
-    return { pinned, active, sessionTypes, recentCounts };
+    return { pinned, active, sessionTypes };
   } catch (e) {
     logSupabaseError("SidebarFocusPanel", e);
     return null;
@@ -41,16 +37,19 @@ async function loadFocusPanel() {
 
 export async function SidebarFocusPanel() {
   const data = await loadFocusPanel();
-  // No recommendation to offer, but starting a session never depended on one.
+  // No track to name, but starting a session never depended on one.
   if (!data) return <SidebarFocusLink />;
-  const { pinned, active, sessionTypes, recentCounts } = data;
+  const { pinned, active, sessionTypes } = data;
   // The top of the shortlist is the song that matters most — the same one
-  // the dashboard's Current Track card opens on. Only with nothing pinned
-  // does the panel fall back to suggesting one.
+  // the dashboard's Current Track card opens on. With nothing pinned the
+  // panel names the active song worked on most recently (`getTracksByStatus`
+  // returns them in that order) and says that is what it is doing. It used
+  // to rank the active songs with a weighted score instead; nearly half that
+  // score was the old percentage bars, which nothing had been able to change
+  // since the milestones replaced them.
   const top = pinned[0];
-  const recommendation = top
-    ? { track: top, nextTask: top.nextTask }
-    : recommendTrack(active, recentCounts);
+  const track = top ?? active[0] ?? null;
+  const recommendation = track ? { track, nextTask: track.nextTask } : null;
 
   return (
     <section className="rounded-lg border border-border bg-surface p-4">
@@ -62,7 +61,7 @@ export async function SidebarFocusPanel() {
       {recommendation ? (
         <>
           <div className="mt-3 text-xs text-muted-foreground">
-            {top ? "Current track" : "Suggested track"}
+            {top ? "Current track" : "Last worked on"}
           </div>
           <Link
             href={`/tracks/${recommendation.track.id}`}
@@ -91,7 +90,7 @@ export async function SidebarFocusPanel() {
       ) : (
         <>
           <p className="mt-3 text-xs text-muted-foreground">
-            No active tracks yet. Add one to get a focus suggestion.
+            No active tracks yet. Add one to start a focus session on it.
           </p>
           <Button asChild size="sm" variant="outline" className="mt-3 w-full">
             <Link href="/tracks/new">Add a track</Link>

@@ -1,4 +1,3 @@
-import { cache } from "react";
 import { getServerSupabase } from "@/lib/supabase/server";
 import { isMissingTable } from "@/lib/migration-errors";
 import { parkedIdeaFromRow, type ParkedIdea } from "@/lib/completion";
@@ -33,5 +32,3 @@ export async function getParkedIdeas(trackId: string): Promise<ParkedIdea[]> {
   }
   return (data ?? []).map(parkedIdeaFromRow);
 }
-
-export const getParkedIdeasCached = cache(getParkedIdeas);

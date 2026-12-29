@@ -58,8 +58,8 @@ import { APP_CHROME } from "@/lib/layout-chrome";
 const DETAIL_OPEN_KEY = "finish-five:wrap-up-detail";
 
 // localStorage is an external store, so it is read through
-// useSyncExternalStore rather than mirrored into state in an effect — the
-// same shape as `useTemplateValues`.
+// useSyncExternalStore rather than mirrored into state in an effect, so the
+// server render and the first client render agree.
 const detailListeners = new Set<() => void>();
 
 function subscribeDetail(onChange: () => void): () => void {

@@ -18,13 +18,19 @@ import {
   trackVariationFromRow,
   type ActionRow,
   type FinishingStepRow,
-  type StageRow,
   type TrackRow,
   type TrackStatus,
   type TrackSunoSummary,
   type TrackVariation,
   type TrackWithDetails,
 } from "@/lib/types";
+import {
+  milestoneFromLegacyStages,
+  toMilestoneKey,
+  trackMilestone,
+  type LegacyStage,
+  type MilestoneKey,
+} from "@/lib/milestones";
 
 type TrackAlbum = { id: string; title: string | null; genre: string | null };
 
@@ -160,6 +166,52 @@ function rowsOrMissing<T>(
   throw res.error;
 }
 
+/**
+ * Milestones for the tracks that have none of their own, read off the retired
+ * stage bars — and a query that normally does not run.
+ *
+ * Migration 0046 stores this suggestion in `tracks.milestone` for every track
+ * and gives new tracks a default, so on a current database no track is
+ * "unset" and this returns at once. It exists for the window in which this
+ * build meets a database that has not run that file: without it those tracks
+ * would all read as Ideation, a wrong answer where a right one is still
+ * stored. Only the unset tracks are asked about.
+ *
+ * A missing table is not an error here — the bars are being removed, and
+ * with nothing to suggest from a track is simply at the start. Any other
+ * failure is thrown, for the reason given in `attachDetails`.
+ */
+async function suggestLegacyMilestones(
+  supabase: ReturnType<typeof getServerSupabase>,
+  tracks: TrackRow[],
+): Promise<Map<string, MilestoneKey>> {
+  const suggested = new Map<string, MilestoneKey>();
+  const unset = tracks
+    .filter((t) => toMilestoneKey(t.milestone) == null)
+    .map((t) => t.id);
+  if (unset.length === 0) return suggested;
+
+  const { data, error } = await supabase
+    .from("track_stages")
+    .select("track_id, stage_key, complete, percent")
+    .in("track_id", unset);
+  if (error) {
+    if (isMissingTable(error)) return suggested;
+    throw error;
+  }
+
+  const byTrack = new Map<string, LegacyStage[]>();
+  (data ?? []).forEach((row) => {
+    const list = byTrack.get(row.track_id) ?? [];
+    list.push(row);
+    byTrack.set(row.track_id, list);
+  });
+  for (const id of unset) {
+    suggested.set(id, milestoneFromLegacyStages(byTrack.get(id) ?? []));
+  }
+  return suggested;
+}
+
 async function attachDetails(tracks: TrackRow[]): Promise<TrackWithDetails[]> {
   if (tracks.length === 0) return [];
   const supabase = getServerSupabase();
@@ -173,7 +225,7 @@ async function attachDetails(tracks: TrackRow[]): Promise<TrackWithDetails[]> {
   ];
 
   const [
-    stagesRes,
+    legacyMilestones,
     openActionsRes,
     completedActionsRes,
     albumsRes,
@@ -188,7 +240,7 @@ async function attachDetails(tracks: TrackRow[]): Promise<TrackWithDetails[]> {
     exportTicksRes,
   ] =
     await Promise.all([
-      supabase.from("track_stages").select("*").in("track_id", ids),
+      suggestLegacyMilestones(supabase, tracks),
       // One query serves the open-task count, the remaining-time estimate and
       // `nextTask`. The first row per track is the top of the list the detail
       // page renders (`getOpenActionsForTrack` uses the same helper).
@@ -256,24 +308,18 @@ async function attachDetails(tracks: TrackRow[]): Promise<TrackWithDetails[]> {
         .in("track_id", ids),
     ]);
 
-  // Stages and tasks are what a track's progress, next step and open count
-  // are made of, and both tables have existed since 0001 — so unlike the
-  // reads below there is no "migration not applied" case to degrade for. A
-  // failure used to fall through `?? []` and draw every track at 0% with no
-  // open tasks, which is a wrong answer rather than a missing one. Thrown, it
-  // reaches the page's error boundary, or the one dashboard widget's.
-  // (`selectOpenActions` has already retried without `sort_order` for a
-  // database that predates 0025, so an error here is a real one.)
-  for (const res of [stagesRes, openActionsRes, completedActionsRes]) {
+  // Tasks are what a track's next step and open count are made of, and the
+  // table has existed since 0001 — so unlike the reads below there is no
+  // "migration not applied" case to degrade for. A failure used to fall
+  // through `?? []` and draw every track with no open tasks, which is a wrong
+  // answer rather than a missing one. Thrown, it reaches the page's error
+  // boundary, or the one dashboard widget's. (`selectOpenActions` has already
+  // retried without `sort_order` for a database that predates 0025, so an
+  // error here is a real one.)
+  for (const res of [openActionsRes, completedActionsRes]) {
     if (res.error) throw res.error;
   }
 
-  const stagesByTrack = new Map<string, StageRow[]>();
-  (stagesRes.data ?? []).forEach((s) => {
-    const list = stagesByTrack.get(s.track_id) ?? [];
-    list.push(s);
-    stagesByTrack.set(s.track_id, list);
-  });
   const nextTaskByTrack = new Map<string, ActionRow>();
   const openCountByTrack = new Map<string, number>();
   const estMinutesByTrack = new Map<string, number>();
@@ -410,7 +456,9 @@ async function attachDetails(tracks: TrackRow[]): Promise<TrackWithDetails[]> {
     estimates,
     sections: sectionsByTrack.get(t.id) ?? [],
     palette: paletteByTrack.get(t.id) ?? [],
-    stages: stagesByTrack.get(t.id) ?? [],
+    // Always one of the six. `milestone` on the row is what the user chose;
+    // without one, a database that predates 0046 may still say something.
+    milestone: legacyMilestones.get(t.id) ?? trackMilestone(t),
     finishingSteps: finishingStepsFromRows(
       finishingByTrack.get(t.id) ?? [],
       noteCounts.byTrack.get(t.id),
@@ -611,19 +659,6 @@ export async function getTracksByAlbum(
     .select("*")
     .eq("owner_id", OWNER_ID)
     .eq("album_id", albumId)
-    .order("last_worked_at", { ascending: false, nullsFirst: false })
-    .order("created_at", { ascending: false });
-  if (error) throw error;
-  return attachDetails(data ?? []);
-}
-
-export async function getTracksWithoutAlbum(): Promise<TrackWithDetails[]> {
-  const supabase = getServerSupabase();
-  const { data, error } = await supabase
-    .from("tracks")
-    .select("*")
-    .eq("owner_id", OWNER_ID)
-    .is("album_id", null)
     .order("last_worked_at", { ascending: false, nullsFirst: false })
     .order("created_at", { ascending: false });
   if (error) throw error;

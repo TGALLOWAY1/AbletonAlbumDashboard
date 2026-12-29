@@ -12,12 +12,12 @@ import type { StudioAsset } from "@/lib/studio-assets";
  * session starters and Push layouts — as the light summaries the matcher in
  * `src/lib/studio-assets.ts` works on.
  *
- * **Only what the user made or saved.** Templates used to be in this list,
- * but they are built-in samples with no table behind them
- * (`src/lib/data/templates.ts`): a "Mix Bus Chain" the user never made was
- * being offered under "Already in your studio" on the palette page and "From
- * your studio" beside a plan. They come back here when they are the user's.
- * (`StudioAsset` still has a `template` type for that day.)
+ * **Only what the user made or saved.** A gallery of built-in sample
+ * templates used to be in this list: a "Mix Bus Chain" the user never made
+ * was being offered under "Already in your studio" on the palette page and
+ * "From your studio" beside a plan. That gallery had no table behind it and
+ * has been removed. (`StudioAsset` keeps a `template` type for the day
+ * templates are something the user stores.)
  *
  * **This never throws and never writes.** It feeds suggestions shown beside a
  * plan; a failed or missing shelf means that shelf offers nothing, which is

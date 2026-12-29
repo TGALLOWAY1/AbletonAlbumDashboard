@@ -1,5 +1,3 @@
-import { STAGE_KEYS, type StageKey, type StageRow } from "@/lib/types";
-
 /**
  * Production milestones: the *kind of work* a song still needs.
  *
@@ -10,10 +8,11 @@ import { STAGE_KEYS, type StageKey, type StageRow } from "@/lib/types";
  * names what "done with this kind of work" means, so the question it answers
  * is "what would have to be true to move on", never "how far through am I".
  *
- * These six replace the five percentage bars (`STAGE_KEYS`, `track_stages`)
- * as the thing every surface prints. The old rows are not dropped and are
- * read in exactly one place, `trackMilestone` below, to suggest a milestone
- * for a track that has never had one chosen.
+ * These six replaced five percentage bars (the `track_stages` table).
+ * Migration 0046 wrote what those bars implied into `tracks.milestone`, so
+ * the pointer is the whole story; the one place that still knows about the
+ * bars is `milestoneFromLegacyStages` below, for a database that has not run
+ * that migration yet.
  */
 export const MILESTONE_KEYS = [
   "ideation",
@@ -34,7 +33,7 @@ export const MILESTONE_LABELS: Record<MilestoneKey, string> = {
   finish: "Finish",
 };
 
-/** Named to survive six columns across a phone (see `STAGE_SHORT_LABELS`). */
+/** Named to survive six columns across a phone, where the full labels overflow. */
 export const MILESTONE_SHORT_LABELS: Record<MilestoneKey, string> = {
   ideation: "Idea",
   sound_design: "Sound",
@@ -85,42 +84,51 @@ export function toMilestoneKey(value: string | null | undefined): MilestoneKey |
   return null;
 }
 
-const STAGE_TO_MILESTONE: Record<StageKey, MilestoneKey> = {
-  idea: "ideation",
-  sound_design: "sound_design",
-  arrangement: "arrangement",
-  mixing: "mixing",
-  mastering: "finish",
+/**
+ * The five bars of the model migration 0040 replaced, in the order they were
+ * worked through, each with the milestone it now means.
+ */
+const LEGACY_STAGES: ReadonlyArray<readonly [string, MilestoneKey]> = [
+  ["idea", "ideation"],
+  ["sound_design", "sound_design"],
+  ["arrangement", "arrangement"],
+  ["mixing", "mixing"],
+  ["mastering", "finish"],
+];
+
+/** A row of the retired `track_stages` table — only what the rule below reads. */
+export type LegacyStage = {
+  stage_key: string;
+  complete: boolean | null;
+  percent: number | null;
 };
 
 /**
  * The milestone the old stage bars imply: the first stage not at 100%.
  *
- * Only a suggestion for a track with no milestone of its own. It can never
- * land on Refinement, which the old model had no bar for — a track that needs
- * refinement says so when the user moves the pointer.
+ * **Only for a database without migration 0046**, which stores this once for
+ * every track and makes the table unnecessary. `attachDetails` calls it for a
+ * track that has no milestone and nothing else does; the SQL in that
+ * migration is the same rule. It can never land on Refinement, which the old
+ * model had no bar for. Delete this with the table.
  */
-export function milestoneFromStages(
-  stages: Pick<StageRow, "stage_key" | "complete" | "percent">[],
-): MilestoneKey {
-  for (const key of STAGE_KEYS) {
+export function milestoneFromLegacyStages(stages: LegacyStage[]): MilestoneKey {
+  for (const [key, milestone] of LEGACY_STAGES) {
     const stage = stages.find((s) => s.stage_key === key);
     const done = stage?.complete || (stage?.percent ?? 0) >= 100;
-    if (!done) return STAGE_TO_MILESTONE[key];
+    if (!done) return milestone;
   }
   return "finish";
 }
 
 /**
- * A track's current milestone: the one chosen, else the one its old stage
- * rows suggest. A database without 0040 has no `milestone` column at all, so
- * the property may be missing rather than null — both read as "not chosen".
+ * A track's current milestone. A track nobody has pointed anywhere is at the
+ * start — Ideation — which is also what a new track is given. The property
+ * may be missing rather than null on a database without 0040; both read the
+ * same way.
  */
-export function trackMilestone(track: {
-  milestone?: string | null;
-  stages: Pick<StageRow, "stage_key" | "complete" | "percent">[];
-}): MilestoneKey {
-  return toMilestoneKey(track.milestone) ?? milestoneFromStages(track.stages);
+export function trackMilestone(track: { milestone?: string | null }): MilestoneKey {
+  return toMilestoneKey(track.milestone) ?? "ideation";
 }
 
 /** Position in the usual order — for sorting a list by stage, nothing else. */

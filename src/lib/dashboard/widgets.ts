@@ -69,8 +69,6 @@ export const WIDGET_SIZES = {
 
 export type WidgetSizeKey = keyof typeof WIDGET_SIZES;
 
-export const WIDGET_SIZE_KEYS = Object.keys(WIDGET_SIZES) as WidgetSizeKey[];
-
 // ----------------------------------------------------------- categories ----
 
 export const WIDGET_CATEGORIES = [

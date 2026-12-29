@@ -13,7 +13,7 @@ export function TrackEffort({
   layout = "stack",
   className,
 }: {
-  track: Pick<TrackWithDetails, "milestone" | "stages" | "hoursRemaining">;
+  track: Pick<TrackWithDetails, "milestone" | "hoursRemaining">;
   /** `stack`: two centred lines. `inline`: one line. `chip`: over artwork. */
   layout?: "stack" | "inline" | "chip";
   className?: string;
