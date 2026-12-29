@@ -104,7 +104,39 @@ Branches). That is recommended: it is what turns "the checks exist" into
 
 ## Migrations
 
-The rules for *writing* one are in CLAUDE.md. This is how one gets applied.
+### Writing one
+
+- SQL lives in `supabase/migrations/`, numbered `NNNN_name.sql`, contiguous, a
+  number used once. Take the next unused one and **re-check before merging** —
+  if another PR lands a migration while yours is open, renumber. Two files
+  sharing a number leaves the apply order undefined and lets one silently never
+  run (this happened: 0026 collided between the resources work and the pin
+  work).
+- Apply with `supabase db push`, never by pasting into the dashboard SQL
+  editor. Hand-application is what let production's recorded history drift out
+  of step with the repo; that drift was repaired on 2026-09-04 and the record
+  now carries one filename-versioned row per file (see "Migration history" in
+  README.md). If a migration has to go in through the Supabase MCP tools, name
+  it exactly after the file and repair its recorded version to the `NNNN`
+  prefix afterwards, so `db push` keeps agreeing with the directory. Never run
+  SQL against production that is not a file in this directory — that is how
+  `tracks.sort_order` appeared with no migration to explain it (0033 removed it).
+- **Reads must degrade, writes must explain.** Vercel deploys on merge and
+  migrations are applied separately, so a shipped build can meet a database
+  without its column. A read that hits a missing column retries without it or
+  returns empty *and logs which file to run*; it never takes the page down, and
+  it never silently reports zero where real data exists (see
+  `fetchTaskCompletions`). A write returns a `MIGRATION_*_MISSING_MESSAGE`
+  naming the file. Helpers live in `src/lib/migration-errors.ts`.
+- Destructive steps (`drop column`, `drop table`) get a `DATA LOSS` note in the
+  migration's header comment saying exactly what is lost and whether anything
+  read it.
+
+`src/lib/__tests__/migrations.test.ts` checks the naming, the numbering and
+the `DATA LOSS` note. The next unused number is whatever follows the last
+file in the directory.
+
+What follows is how one gets applied.
 
 ### Locally
 
