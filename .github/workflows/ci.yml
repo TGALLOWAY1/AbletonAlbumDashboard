@@ -1,0 +1,78 @@
+name: CI
+
+# Every push to a pull request, and every merge to main, is checked the way
+# CLAUDE.md asks a person to check before committing — plus the two things a
+# person cannot easily do by hand: build the database from the migrations
+# alone, and drive the built app through a real browser against it.
+# See docs/testing.md.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Typecheck, lint, unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 10
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm test
+      - name: No unused files or dependencies
+        run: pnpm deadcode
+
+  browser:
+    name: Migrations from zero, browser tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 10
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: supabase/setup-cli@v3
+        with:
+          # The version supabase/config.jsonc was written for.
+          version: 3.8.0
+      - name: Build the database from supabase/migrations alone
+        # An empty Postgres, every migration in order. A migration that only
+        # works on top of hand-applied state fails here, not in production.
+        run: supabase start
+        env:
+          DO_NOT_TRACK: "1"
+      - name: Install the browser
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Build the app and run the browser tests
+        run: pnpm test:e2e
+      - name: Keep the report when something failed
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7

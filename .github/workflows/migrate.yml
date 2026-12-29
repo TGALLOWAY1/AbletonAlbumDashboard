@@ -1,0 +1,93 @@
+name: Apply migrations
+
+# Runs `supabase db push` against production once a production deploy has
+# succeeded, so a merged migration is applied within about a minute instead
+# of whenever someone remembers. After the deploy, not before: the app is
+# written so a new build tolerates an old database ("reads degrade, writes
+# explain"), not the other way round.
+#
+# It does nothing until the SUPABASE_DB_URL repository secret exists — see
+# "Migrations" in docs/testing.md. A migration marked DATA LOSS is never
+# applied by a deploy; it waits for a person to run this workflow by hand.
+
+on:
+  deployment_status:
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: "Apply the waiting migrations (unticked: only list them)"
+        type: boolean
+        default: false
+      allow_data_loss:
+        description: "Allow a migration marked DATA LOSS"
+        type: boolean
+        default: false
+
+# One at a time, and never cut short part-way through a migration.
+concurrency:
+  group: migrate-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  migrate:
+    name: supabase db push
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.deployment_status.state == 'success' &&
+       github.event.deployment.environment == 'Production')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # The production database's *session pooler* connection string
+      # (Supabase → Connect → Session pooler). The pooler, because GitHub's
+      # runners have no IPv6 and the direct address is IPv6-only.
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      DO_NOT_TRACK: "1"
+    steps:
+      - name: Is this switched on?
+        id: configured
+        run: |
+          if [ -n "$SUPABASE_DB_URL" ]; then
+            echo "yes=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "yes=false" >> "$GITHUB_OUTPUT"
+            echo "Not configured: add the SUPABASE_DB_URL repository secret to switch this on (docs/testing.md, \"Migrations\"). Nothing was applied." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - uses: actions/checkout@v7
+        if: steps.configured.outputs.yes == 'true'
+        with:
+          # The commit that was deployed, not whatever main has moved on to.
+          ref: ${{ github.event.deployment.sha || github.sha }}
+
+      - uses: actions/setup-node@v7
+        if: steps.configured.outputs.yes == 'true'
+        with:
+          node-version: 22
+
+      - uses: supabase/setup-cli@v3
+        if: steps.configured.outputs.yes == 'true'
+        with:
+          version: 3.8.0
+
+      - name: What is waiting?
+        id: plan
+        if: steps.configured.outputs.yes == 'true'
+        env:
+          ALLOW_DATA_LOSS: ${{ inputs.allow_data_loss && 'true' || 'false' }}
+        run: |
+          set -o pipefail
+          supabase db push --remote="$SUPABASE_DB_URL" --dry-run --output-format json \
+            | node scripts/migration-plan.mjs
+
+      - name: Apply
+        if: >-
+          steps.configured.outputs.yes == 'true' &&
+          steps.plan.outputs.pending != '0' &&
+          (github.event_name == 'deployment_status' || inputs.apply)
+        run: |
+          supabase db push --remote="$SUPABASE_DB_URL" --yes
+          echo "Applied." >> "$GITHUB_STEP_SUMMARY"

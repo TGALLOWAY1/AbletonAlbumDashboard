@@ -50,10 +50,10 @@ open first.
 ## Setup
 
 ```bash
-npm install
+pnpm install
 cp .env.example .env.local
 # Fill in the Supabase URL + anon key from your project's API settings
-npm run dev
+pnpm dev
 ```
 
 Required environment variables (see `.env.example`):
@@ -65,6 +65,7 @@ Required environment variables (see `.env.example`):
 | `NEXT_PUBLIC_OWNER_ID` | Any UUID — single-user V1 marker |
 | `SUPABASE_SERVICE_ROLE_KEY` | Server-only secret; the server reads and writes with it |
 | `OWNER_EMAIL` | Optional. Turns the sign-in gate on — see below |
+| `MACHINE_TOKENS` | Optional. Keys for programs, limited to `/api/machine/*` and the scopes listed — see [docs/machine-access.md](docs/machine-access.md) |
 
 ## Sign-in
 
@@ -150,6 +151,19 @@ provisions a preview database per PR and applies new migration files to it on
 every commit, so a migration is exercised against real Postgres before it is
 merged.
 
+Two things now do this without a person:
+
+- **CI builds the database from this directory alone** on every pull request
+  (`supabase start` on an empty Postgres), then compares the result with
+  `src/lib/database.types.ts` and runs the browser tests against it.
+- **`.github/workflows/migrate.yml` applies outstanding migrations after a
+  production deploy** — once you give it the `SUPABASE_DB_URL` secret; until
+  then it does nothing. A migration marked `DATA LOSS` always waits for a
+  person.
+
+Both are described in [docs/testing.md](docs/testing.md), along with the
+local stack (`supabase start`) the browser tests run on.
+
 ### Adding a migration
 
 Take the next unused number. Check `supabase/migrations/` at the moment you
@@ -211,8 +225,11 @@ Tables: `tracks`, `track_stages`, `track_finishing_steps`, `track_variations`
 row), `actions` (tasks, track-level or studio-level), `sessions`,
 `session_activities` (per-activity time + notes), `session_types`,
 `track_versions`, `suno_experiments` / `suno_candidates`, `albums`,
-`resources`, and the `library_*` tables. Triggers seed the 5 stages on track
-insert and bump `tracks.last_worked_at` on session insert. The `bottlenecks`
+`resources`, and the `library_*` tables. A trigger bumps
+`tracks.last_worked_at` on session insert. (`track_stages` is retired: 0046
+copied what it implied into `tracks.milestone` and stopped seeding it; the
+table itself goes in a later migration — see "Removing something the previous
+build still reads" in docs/testing.md.) The `bottlenecks`
 table and `actions.is_primary` were dropped in 0024: the next thing to do on a
 track is the top of its task list, not a stored flag.
 
@@ -225,12 +242,20 @@ owner (`0045_storage_owner_only.sql`). Adding a second user would mean real auth
 ## Scripts
 
 ```
-npm run dev         # next dev (Turbopack)
-npm run build       # production build
-npm run start       # production server
-npm run lint        # eslint
-npm run typecheck   # tsc --noEmit
+pnpm dev            # next dev (Turbopack)
+pnpm build          # production build
+pnpm start          # production server
+pnpm lint           # eslint
+pnpm typecheck      # tsc --noEmit
+pnpm test           # unit tests (vitest)
+pnpm test:e2e       # browser tests against the local Supabase stack
+pnpm deadcode       # unused files and dependencies (knip)
+pnpm machine-token  # mint a key for a program
 ```
+
+`pnpm typecheck && pnpm lint && pnpm test` before committing; CI runs all of
+them, and the browser tests, on every pull request. See
+[docs/testing.md](docs/testing.md).
 
 ## Deploy (Vercel)
 
@@ -263,11 +288,14 @@ src/
   lib/
     supabase/{server,browser}.ts
     data/{tracks,versions}.ts
-    recommend.ts             Scoring engine
     types.ts                 Domain types + helpers
     database.types.ts        Supabase schema types (hand-maintained)
 supabase/
   migrations/                SQL migrations
+  config.jsonc               The local stack the browser tests run on
+e2e/                         Browser tests (Playwright)
+docs/                        Why things are the way they are, by area
+.github/workflows/           CI, and applying migrations after a deploy
 ```
 
 ## Out of scope (intentional)
