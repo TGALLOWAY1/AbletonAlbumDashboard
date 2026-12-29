@@ -1,10 +1,11 @@
 import Link from "next/link";
-import { DatabaseBackup, Disc3, Lock, LockOpen, Timer } from "lucide-react";
+import { DatabaseBackup, Disc3, KeyRound, Lock, LockOpen, Timer } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { listAlbums } from "@/lib/data/album";
 import { signOut } from "@/app/actions/auth";
 import { configuredOwnerEmail, getAccess } from "@/lib/auth/access";
+import { describeMachineTokens } from "@/lib/auth/machine";
 import { ExportDataButton } from "@/components/settings/export-data-button";
 
 export const dynamic = "force-dynamic";
@@ -23,6 +24,8 @@ export default async function SettingsPage() {
       </header>
 
       <AccountCard open={access === "open"} email={configuredOwnerEmail()} />
+
+      <MachineAccessCard />
 
       <Card>
         <CardHeader>
@@ -157,6 +160,84 @@ function AccountCard({ open, email }: { open: boolean; email: string | null }) {
             Sign out
           </Button>
         </form>
+      </CardContent>
+    </Card>
+  );
+}
+
+/**
+ * Which programs hold a key. Drawn only when `MACHINE_TOKENS` is set: an
+ * install that has never given a program access has nothing to be told. It
+ * lists names, scopes and end dates — what the environment variable says, in
+ * words — and anything in it that could not be read, since an entry that was
+ * dropped is a program that quietly stopped working.
+ */
+function MachineAccessCard() {
+  const raw = process.env.MACHINE_TOKENS;
+  if (!raw || raw.trim() === "") return null;
+  const { tokens, problems } = describeMachineTokens(raw, new Date());
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <KeyRound className="h-4 w-4 text-primary" />
+          Programs with access
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-3 text-sm text-muted-foreground">
+        <p>
+          Each of these holds a token that opens the{" "}
+          <code className="rounded bg-surface-2 px-1 py-0.5 text-xs text-foreground">
+            /api/machine
+          </code>{" "}
+          routes, for the scopes listed and nothing else. To take one away,
+          remove its entry from{" "}
+          <code className="rounded bg-surface-2 px-1 py-0.5 text-xs text-foreground">
+            MACHINE_TOKENS
+          </code>{" "}
+          where the app is hosted and redeploy.
+        </p>
+        {tokens.length > 0 ? (
+          <ul className="flex flex-col divide-y divide-border rounded-md border border-border">
+            {tokens.map((token) => (
+              <li
+                key={token.name}
+                className="flex flex-col gap-1 px-3 py-2 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4"
+              >
+                <span className="min-w-0">
+                  <span className="font-medium text-foreground wrap-anywhere">
+                    {token.name}
+                  </span>
+                  <span className="wrap-anywhere">
+                    {" · "}
+                    {token.scopes.length > 0
+                      ? token.scopes.join(", ")
+                      : "no scopes — it can only check that it works"}
+                  </span>
+                </span>
+                <span className={token.expired ? "shrink-0 text-warning" : "shrink-0"}>
+                  {token.expires === null
+                    ? "No end date"
+                    : token.expired
+                      ? `Expired ${token.expires}`
+                      : `Through ${token.expires}`}
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p>No token in it can be used, so no program gets in.</p>
+        )}
+        {problems.length > 0 && (
+          <ul className="flex list-disc flex-col gap-1 pl-5 text-warning">
+            {problems.map((problem) => (
+              <li key={problem} className="wrap-anywhere">
+                {problem}
+              </li>
+            ))}
+          </ul>
+        )}
       </CardContent>
     </Card>
   );

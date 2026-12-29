@@ -10,7 +10,15 @@ import {
   loginHref,
   safeNextPath,
 } from "@/lib/auth/config";
-import { ownerStamp } from "@/lib/auth/stamp";
+import {
+  MACHINE_HEADER,
+  bearerToken,
+  checkToken,
+  isMachinePath,
+  machineUnauthorized,
+  parseMachineTokens,
+} from "@/lib/auth/machine";
+import { machineStamp, ownerStamp } from "@/lib/auth/stamp";
 
 const SIGNED_OUT_MESSAGE =
   "You've been signed out. Sign in again in a new tab, then retry — this page still has what you typed.";
@@ -26,11 +34,28 @@ const SIGNED_OUT_MESSAGE =
  * `/login` (a page load) or refused (a server action, which has no page to
  * land on).
  *
+ * `/api/machine/*` is the exception to both halves of that: those routes are
+ * for programs, are opened by a machine token and never by a session, and
+ * stay locked when there is no gate (`machineGate`, below).
+ *
  * The rules themselves are in `src/lib/auth/config.ts`; this file is the part
  * that needs cookies and a response.
  */
 export async function proxy(request: NextRequest) {
-  if (!isAuthConfigured(process.env.OWNER_EMAIL)) return NextResponse.next();
+  // Machine routes have their own lock and are decided before anything else:
+  // they need a token whether or not a sign-in is configured, and a browser
+  // session never opens them.
+  if (isMachinePath(request.nextUrl.pathname)) return machineGate(request);
+
+  if (!isAuthConfigured(process.env.OWNER_EMAIL)) {
+    // No gate: nothing to decide. The one thing still worth doing is not
+    // passing on a machine stamp somebody sent, since only `machineGate`
+    // issues those.
+    if (!request.headers.has(MACHINE_HEADER)) return NextResponse.next();
+    const unstamped = new Headers(request.headers);
+    unstamped.delete(MACHINE_HEADER);
+    return NextResponse.next({ request: { headers: unstamped } });
+  }
 
   // Refreshing a session rewrites its cookies. They are collected here and
   // written onto whichever response this request ends up with.
@@ -85,6 +110,7 @@ export async function proxy(request: NextRequest) {
   // Never forward a stamp the browser sent; only this function issues one.
   const headers = new Headers(request.headers);
   headers.delete(ACCESS_HEADER);
+  headers.delete(MACHINE_HEADER);
 
   const { pathname, searchParams } = request.nextUrl;
   const isRead = request.method === "GET" || request.method === "HEAD";
@@ -130,6 +156,52 @@ export async function proxy(request: NextRequest) {
   for (const [name, value] of Object.entries(noCache)) {
     response.headers.set(name, value);
   }
+  return response;
+}
+
+/**
+ * The lock on `/api/machine/*`: a valid machine token, and nothing else.
+ *
+ * It does not look at cookies. A signed-in owner's browser gets the same 401
+ * as a stranger here, which is what makes these routes safe to write for
+ * programs — a request cannot be made on the owner's behalf by a page they
+ * happen to have open. And it does not depend on `OWNER_EMAIL`: with the
+ * sign-in gate off the pages are open, and these routes still are not.
+ *
+ * What it lets through carries a signed note of whose token it was and what
+ * it may do (`machineStamp`), which the route reads with `requireMachine`.
+ * The token itself goes no further than this function.
+ */
+function machineGate(request: NextRequest): NextResponse {
+  const { pathname } = request.nextUrl;
+  const { tokens, problems } = parseMachineTokens(process.env.MACHINE_TOKENS);
+  for (const problem of problems) console.warn(`[machine] ${problem}`);
+
+  const check = checkToken(
+    tokens,
+    bearerToken(request.headers.get("authorization")),
+    new Date(),
+  );
+  const stamp = check.ok ? machineStamp(check.grant) : null;
+  if (!check.ok || !stamp) {
+    const why = check.ok ? "the server has no key to sign with" : check.reason;
+    console.warn(`[machine] refused ${request.method} ${pathname}: ${why}`);
+    const refusal = machineUnauthorized();
+    return new NextResponse(refusal.body, {
+      status: refusal.status,
+      headers: refusal.headers,
+    });
+  }
+
+  // The owner's record of what was done with a token: which one, and where.
+  console.info(`[machine] ${check.grant.name} ${request.method} ${pathname}`);
+
+  const headers = new Headers(request.headers);
+  headers.delete(ACCESS_HEADER);
+  headers.delete("authorization");
+  headers.set(MACHINE_HEADER, stamp);
+  const response = NextResponse.next({ request: { headers } });
+  response.headers.set("Cache-Control", "private, no-store");
   return response;
 }
 

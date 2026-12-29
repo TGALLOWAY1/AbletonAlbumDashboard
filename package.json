@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "machine-token": "node scripts/mint-machine-token.mjs"
   },
   "dependencies": {
     "@radix-ui/react-checkbox": "^1.3.3",
