@@ -146,23 +146,23 @@ every applied file had to be remembered rather than recorded, so the project's
 migration history drifted out of step with the repo (see "Known drift" below).
 `db push` records what it applies, which is the whole point.
 
-Pull request branches get this for free — the Supabase GitHub integration
-provisions a preview database per PR and applies new migration files to it on
-every commit, so a migration is exercised against real Postgres before it is
-merged.
-
-Two things now do this without a person:
+In practice you rarely run that yourself, because two things happen without a
+person:
 
 - **CI builds the database from this directory alone** on every pull request
   (`supabase start` on an empty Postgres), then compares the result with
-  `src/lib/database.types.ts` and runs the browser tests against it.
-- **`.github/workflows/migrate.yml` applies outstanding migrations after a
-  production deploy** — once you give it the `SUPABASE_DB_URL` secret; until
-  then it does nothing. A migration marked `DATA LOSS` always waits for a
-  person.
+  `src/lib/database.types.ts` and runs the browser tests against it. This is
+  what exercises a migration against real Postgres before it is merged. (The
+  Supabase GitHub integration can also provision a preview database per PR;
+  on #102 its check was skipped and none was made, so do not count on it.)
+- **Merging to `main` applies outstanding migrations to production.** The
+  Supabase GitHub integration does it, about half a minute after the merge
+  and before the new build is live. So merging a migration *is* applying it
+  — one marked `DATA LOSS` included; the review is the only gate.
 
 Both are described in [docs/testing.md](docs/testing.md), along with the
-local stack (`supabase start`) the browser tests run on.
+local stack (`supabase start`) the browser tests run on. After merging a
+migration, `supabase db push --dry-run` should have nothing to apply.
 
 ### Adding a migration
 
@@ -171,9 +171,10 @@ create the file **and** re-check before merging: if another PR lands a
 migration first, renumber yours. Two files sharing a number leaves the apply
 order undefined and lets one of them silently never run.
 
-Because the app deploys on merge but migrations are applied separately, a
-shipped build can briefly meet a database without its column. Reads must
-degrade rather than throw — see the header of `src/lib/migration-errors.ts`.
+A merge changes the database and deploys the app as two separate steps, so
+a build can briefly meet a database that is ahead of it — or, when a
+migration fails to apply, one without its column. Reads must degrade rather
+than throw — see the header of `src/lib/migration-errors.ts`.
 
 ### Migration history (drift repaired 2026-09-04)
 

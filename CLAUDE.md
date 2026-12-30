@@ -40,7 +40,7 @@ those, the dead-code check and the browser tests on every pull request.
 - The sign-in gate → `src/proxy.ts`, rules in `src/lib/auth/`
 - Routes for programs → `src/app/api/machine/`
 - Migrations → `supabase/migrations/`; the local stack's config → `supabase/config.jsonc`
-- Browser tests → `e2e/`; CI and the migration workflow → `.github/workflows/`
+- Browser tests → `e2e/`; CI → `.github/workflows/ci.yml`
 
 ## The docs
 
@@ -98,9 +98,10 @@ exception). `e2e/phone.spec.ts` exercises the phone page.
 
 - A migration is `supabase/migrations/NNNN_name.sql`: the next unused number,
   contiguous, used once. **Re-check the number before merging.**
-- Apply with `supabase db push` (or let the deploy workflow do it), never by
-  pasting into the dashboard. **Never run SQL against production that is not
-  a file in that directory.** If one must go in through the Supabase MCP
+- **Merging to `main` applies a migration to production** (Supabase's GitHub
+  integration, within a minute, before the new build is live). By hand it is
+  `supabase db push`, never pasting into the dashboard. **Never run SQL
+  against production that is not a file in that directory.** If one must go in through the Supabase MCP
   tools, name it after the file and repair its recorded version to `NNNN`.
 - **Reads must degrade, writes must explain.** A read that meets a missing
   column or table retries without it or returns empty and logs which file to
@@ -108,7 +109,8 @@ exception). `e2e/phone.spec.ts` exercises the phone page.
   write returns a `MIGRATION_*_MISSING_MESSAGE`. Helpers:
   `src/lib/migration-errors.ts`.
 - A `drop table` / `drop column` carries a `DATA LOSS` note in the file's
-  header, and the deploy workflow will not apply it without a person.
+  header. **Nothing holds it back: merging it runs it**, so the review of the
+  pull request is the only gate.
 - **Something the previous build still reads is removed in two releases**:
   stop reading it, then drop it later. (`track_stages` is mid-way.)
 - A new table goes in `EXPORT_TABLES` (`src/lib/export/manifest.ts`) and
