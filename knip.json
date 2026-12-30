@@ -1,0 +1,11 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": [
+    "playwright.config.ts",
+    "e2e/**/*.spec.ts",
+    "e2e/support/global-setup.ts",
+    "scripts/*.mjs",
+    "tests/**/*.mjs"
+  ],
+  "playwright": false
+}

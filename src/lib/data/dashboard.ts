@@ -8,7 +8,6 @@ import { readLayout, type SavedLayout } from "@/lib/dashboard/layout";
 import { fetchAnalyticsData } from "@/lib/data/analytics";
 import { getGeneralTasks } from "@/lib/data/general-tasks";
 import { getSessionTypes } from "@/lib/data/session-types";
-import { getSessionStatsByTrack } from "@/lib/data/sessions";
 import { getSunoWorkSummary } from "@/lib/data/suno";
 import { getPinnedTracks, getTrack, listTrackOptions } from "@/lib/data/tracks";
 import { resolveSelectedTrack } from "@/lib/dashboard/selection";
@@ -108,7 +107,6 @@ export const getPinnedTracksCached = cache(getPinnedTracks);
 export const listTrackOptionsCached = cache(listTrackOptions);
 export const getGeneralTasksCached = cache(getGeneralTasks);
 export const getSessionTypesCached = cache(getSessionTypes);
-export const getSessionStatsByTrackCached = cache(getSessionStatsByTrack);
 export const getSunoWorkSummaryCached = cache(getSunoWorkSummary);
 export const fetchAnalyticsDataCached = cache(fetchAnalyticsData);
 /** No argument, so every outcome target on the page shares one read. */

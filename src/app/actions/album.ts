@@ -239,24 +239,3 @@ export async function deleteAlbum(id: string) {
   revalidateAlbumSurfaces();
   revalidatePath("/tracks");
 }
-
-const reorderSchema = z.object({
-  ids: z.array(z.string().uuid()),
-});
-
-export async function reorderAlbums(ids: string[]) {
-  const parsed = reorderSchema.parse({ ids });
-  const supabase = getServerSupabase();
-
-  await Promise.all(
-    parsed.ids.map((id, index) =>
-      supabase
-        .from("albums")
-        .update({ sort_order: index })
-        .eq("owner_id", OWNER_ID)
-        .eq("id", id),
-    ),
-  );
-
-  revalidateAlbumSurfaces();
-}

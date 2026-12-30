@@ -15,10 +15,6 @@ export type NavItem = {
   icon: LucideIcon;
 };
 
-// Templates is not here. The page is a gallery of built-in samples with no
-// table behind it (`src/lib/data/templates.ts`) — nothing on it is the
-// user's — so it is not offered as a place to go until it is. The route still
-// answers, for anyone holding a link.
 export const NAV_ITEMS: NavItem[] = [
   { href: "/", label: "Home", icon: Home },
   { href: "/tracks", label: "Tracks", icon: ListMusic },

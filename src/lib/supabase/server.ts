@@ -1,6 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/database.types";
-import { getAccess } from "@/lib/auth/access";
+import { getAccess, getMachineGrant } from "@/lib/auth/access";
 
 /**
  * The second check behind the sign-in gate.
@@ -13,12 +13,17 @@ import { getAccess } from "@/lib/auth/access";
  * visitor in as the owner, and is refused if not. With no `OWNER_EMAIL` there
  * is no gate and this is a pass-through.
  *
+ * The one other request it answers is a machine route's: the proxy checked a
+ * token and stamped what it may do (`requireMachine` in `access.ts`). That
+ * stamp is only ever issued on `/api/machine/` paths, so it opens this client
+ * for those route handlers and for nothing a browser can reach.
+ *
  * The refusal is an answer, not a thrown error: the client treats a thrown
  * fetch as a dropped connection and retries a read three times over seven
  * seconds. A 401 is final, and comes back as an ordinary `{ error }`.
  */
 const ownerOnlyFetch: typeof fetch = async (input, init) => {
-  if ((await getAccess()) === "locked") {
+  if ((await getAccess()) === "locked" && !(await getMachineGrant())) {
     return Response.json(
       { code: "not_signed_in", message: "Not signed in." },
       { status: 401 },

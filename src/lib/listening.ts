@@ -72,11 +72,6 @@ export function listeningText(status: ListeningStatus): string {
   }
 }
 
-/** Is there something to listen to that has not been heard today? */
-export function wantsListen(status: ListeningStatus): boolean {
-  return status.state === "new_bounce" || status.state === "due" || status.state === "overdue";
-}
-
 /**
  * The order to listen in: what has waited longest first. A new bounce leads
  * (it is the reason to listen at all), then overdue, then merely due; songs

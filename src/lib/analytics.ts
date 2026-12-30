@@ -200,10 +200,6 @@ export function getTotalSeconds(sessions: AnalyticsSession[]): number {
   return sessions.reduce((acc, s) => acc + s.durationSeconds, 0);
 }
 
-export function getTotalHours(sessions: AnalyticsSession[]): number {
-  return getTotalSeconds(sessions) / 3600;
-}
-
 export function getSessionCount(sessions: AnalyticsSession[]): number {
   return sessions.length;
 }
@@ -262,21 +258,6 @@ export function getAvgSecondsPerTrack(sessions: AnalyticsSession[]): number {
   );
   if (trackIds.size === 0) return 0;
   return getTotalSeconds(sessions) / trackIds.size;
-}
-
-// Of the tracks worked on within the range, the share marked completed.
-export function getRangeCompletionRate(
-  sessions: AnalyticsSession[],
-  tracks: AnalyticsTrack[],
-): number {
-  const workedTrackIds = new Set(
-    sessions.map((s) => s.trackId).filter((id): id is string => Boolean(id)),
-  );
-  if (workedTrackIds.size === 0) return 0;
-  const completed = tracks.filter(
-    (t) => workedTrackIds.has(t.id) && t.status === "completed",
-  ).length;
-  return completed / workedTrackIds.size;
 }
 
 export function getSessionsPerWeek(

@@ -23,10 +23,6 @@ export const PIPELINE_SORT_LABELS: Record<PipelineSort, string> = {
   stage: "Closest to finish",
 };
 
-export function isPipelineSort(value: unknown): value is PipelineSort {
-  return typeof value === "string" && (PIPELINE_SORTS as readonly string[]).includes(value);
-}
-
 export type PipelineSortable = {
   hoursRemaining: number | null;
   /** ISO timestamp, or null for a track never worked on. */

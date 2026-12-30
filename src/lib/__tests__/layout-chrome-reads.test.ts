@@ -50,10 +50,9 @@ describe("root-layout chrome never throws on a read", () => {
 });
 
 // The catch above only helps if the fetchers under it surface a failure.
-// The two session aggregates used to destructure `{ data }` alone, so a
-// failed read came back as an empty map: the sidebar then recommended a
-// track as if nothing had been worked on all week, and the dashboard and
-// /tracks printed "Never" on every card — with nothing logged either way.
+// The session aggregate used to destructure `{ data }` alone, so a failed
+// read came back as an empty map: the dashboard and /tracks printed "Never"
+// on every card — with nothing logged either way.
 describe("session aggregates surface a failed read", () => {
   const SOURCE = readFileSync(
     path.resolve(__dirname, "../data/sessions.ts"),
@@ -67,7 +66,7 @@ describe("session aggregates surface a failed read", () => {
     return SOURCE.slice(start, next === -1 ? undefined : next);
   }
 
-  it.each(["getSessionStatsByTrack", "getSessionCountsByTrackSince"])(
+  it.each(["getSessionStatsByTrack"])(
     "%s throws on error instead of reading it as no sessions",
     (name) => {
       const fn = body(name);
