@@ -77,7 +77,7 @@ export function SunoCandidateItem({
   const [task, setTask] = useState("");
   const [startAt, setStartAt] = useState("");
   const [endAt, setEndAt] = useState("");
-  const { toast } = useToast();
+  const { toastError } = useToast();
 
   const reviewable =
     (experimentStatus === "reviewing" || experimentStatus === "selected") &&
@@ -97,7 +97,7 @@ export function SunoCandidateItem({
         await fn();
         closeDialog();
       } catch (e) {
-        toast((e as Error).message);
+        toastError(e);
       }
     });
   };

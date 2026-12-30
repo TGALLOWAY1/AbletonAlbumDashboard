@@ -153,7 +153,7 @@ function ExperimentView({
   >(null);
   const [outcomeNote, setOutcomeNote] = useState("");
   const [integrationTask, setIntegrationTask] = useState("");
-  const { toast } = useToast();
+  const { toast, toastError } = useToast();
   const buttonSize = variant === "mobile" ? "md" : "sm";
 
   const candidateCount = experiment.candidates.length;
@@ -167,7 +167,7 @@ function ExperimentView({
       try {
         await fn();
       } catch (e) {
-        toast((e as Error).message);
+        toastError(e);
       }
     });
   };
@@ -213,7 +213,7 @@ function ExperimentView({
         });
       }
     } catch (e) {
-      toast((e as Error).message);
+      toastError(e);
     } finally {
       setUploading(false);
     }

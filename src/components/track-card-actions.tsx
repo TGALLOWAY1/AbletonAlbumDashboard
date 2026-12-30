@@ -15,14 +15,14 @@ export function TrackCardActions({
   status: string;
 }) {
   const [pending, start] = useTransition();
-  const { toast } = useToast();
+  const { toastError } = useToast();
 
   const run = (next: string) => {
     start(async () => {
       try {
         await setTrackStatus(trackId, next);
       } catch (e) {
-        toast((e as Error).message);
+        toastError(e);
       }
     });
   };

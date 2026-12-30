@@ -41,7 +41,7 @@ export function TrackAlbumSelect({
   const [value, setValue] = React.useState(albumId ?? NO_ALBUM);
   const [prevAlbumId, setPrevAlbumId] = React.useState(albumId);
   const [pending, start] = useTransition();
-  const { toast } = useToast();
+  const { toast, toastError } = useToast();
 
   // Re-sync if the server-provided albumId changes underneath us (e.g. a
   // navigation to a different track), per React's "adjust state during
@@ -69,7 +69,7 @@ export function TrackAlbumSelect({
         );
       } catch (e) {
         setValue(previous);
-        toast((e as Error).message);
+        toastError(e);
       }
     });
   }

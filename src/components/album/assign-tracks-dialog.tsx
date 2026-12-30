@@ -55,7 +55,7 @@ export function AssignTracksDialog({
   const [selected, setSelected] = React.useState<Set<string>>(new Set());
   const [destinationId, setDestinationId] = React.useState(album?.id ?? "");
   const [pending, start] = useTransition();
-  const { toast } = useToast();
+  const { toast, toastError } = useToast();
 
   const destination =
     album ?? (albums ?? []).find((a) => a.id === destinationId) ?? null;
@@ -113,7 +113,7 @@ export function AssignTracksDialog({
         );
         handleOpenChange(false);
       } catch (e) {
-        toast((e as Error).message);
+        toastError(e);
       }
     });
   }

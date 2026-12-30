@@ -87,6 +87,16 @@ does not occur from Next 16.3; the app is on 16.5.3.
 `settled()` deliberately does not wait for the network to go quiet, so the
 specs keep acting inside the window where that happened.
 
+The second came from production: a tab left open across an update could not
+save a session (docs/conventions.md, "A page from before the last update").
+Reproducing it in a browser found two more on the way out of it. Reloading
+the wrap-up — the cure — kept the session and emptied every answer, and then
+saved the session as zero seconds long. And a refusal a server action
+*throws* is shown in a production build as "Minified React error #441",
+never as the sentence that was written; every unit test and `pnpm dev` show
+the sentence. All three are things only a built app in a browser does, and
+none of the specs had ever made a save fail. `e2e/stale-tab.spec.ts` does.
+
 ## CI
 
 `.github/workflows/ci.yml`, on every pull request and every push to `main`:

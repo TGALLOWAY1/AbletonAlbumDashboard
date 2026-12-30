@@ -49,7 +49,7 @@ export function ImportSections({
   className?: string;
 }) {
   const router = useRouter();
-  const { toast } = useToast();
+  const { toast, toastError } = useToast();
   const input = useRef<HTMLInputElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const [reading, setReading] = useState(false);
@@ -69,7 +69,7 @@ export function ImportSections({
       }
       setRead({ fileName: file.name, sections: found, tempo: result.tempo });
     } catch (e) {
-      toast((e as Error).message || "That file could not be read.");
+      toastError(e, { fallback: "That file could not be read." });
     } finally {
       setReading(false);
     }

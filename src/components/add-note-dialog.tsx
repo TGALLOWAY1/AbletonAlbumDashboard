@@ -39,7 +39,7 @@ export function AddNoteDialog({
   const [open, setOpen] = useState(false);
   const [value, setValue] = useState(currentNotes);
   const [pending, start] = useTransition();
-  const { toast } = useToast();
+  const { toastError } = useToast();
 
   const handleOpenChange = (next: boolean) => {
     if (next) setValue(currentNotes);
@@ -52,7 +52,7 @@ export function AddNoteDialog({
         await updateNotes(trackId, value);
         setOpen(false);
       } catch (e) {
-        toast((e as Error).message);
+        toastError(e);
       }
     });
   };

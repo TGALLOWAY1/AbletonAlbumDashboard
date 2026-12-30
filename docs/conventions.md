@@ -44,7 +44,66 @@ this is why.
 
 - Server actions that mutate track-level data must call `revalidateTrackSurfaces(trackId)` from `src/lib/revalidate-track.ts`, which revalidates **both** route shapes plus the dashboard/focus/session surfaces. Do not hand-roll `revalidatePath` lists.
 - User-facing errors in client components go through `useToast()` (`src/components/toast.tsx`, provider mounted in the root layout) — never `window.alert()`. `toast(message, { action, duration })` puts one button on the toast ("Undo", "Cancel"); pressing it runs the action and dismisses the toast, and timing out runs nothing. Toasts sit above dialogs (`z-[100]`): most validation errors are raised from inside one, and under the dialog's backdrop the action just looked like it did nothing. Write the message for the person — a schema's messages are user copy (see the widget registry), never a raw Zod string.
+- **A caught error is handed to `toastError(e)`, whole — never
+  `toast((e as Error).message)`.** ESLint refuses the second form. An error's
+  `message` is the framework's wording as often as ours, and there are two
+  such failures (`src/lib/action-errors.ts`); the next section is the first.
+  The second: **a message thrown inside a server action never reaches the
+  browser in a production build.** `throw new Error("That track no longer
+  exists.")` arrives as "Minified React error #441" and a `digest` — only
+  development shows the words, which is why nobody had seen it.
+  `actionErrorMessage` shows "That did not save. Please try again." in its
+  place. A server action that refuses must therefore **return** its reason
+  (`{ error }`, as most do) rather than throw it. The ones that still throw
+  are a known gap: until each is moved over, its refusal reads as "That did
+  not save" in production.
 - Optimistic UI uses React 19's `useOptimistic` (see `TrackTodoList`).
+
+### A page from before the last update
+
+A page calls the server's functions by ids its own build assigned —
+`sha1(key + file + ":" + export)`, where the key is made up by the build and
+kept for 14 days in the build cache. Deploy after a longer gap (or rename an
+action's file or export) and the ids change. A tab that was opened before the
+update still sends the old ones, and the server turns each request away
+before running anything: `Failed to find Server Action "40…"` in the server's
+log, `Server Action "40…" was not found on the server` in the page.
+
+That is what the first update with a tab still open on a song did. "Log past
+session" showed that sentence for three seconds and saved nothing; the
+database had no error to show, because nothing had reached it.
+
+It cannot be prevented from inside the old page, and a later navigation would
+have fixed it by itself (the router reloads when it meets a newer build) —
+but a page nobody navigates away from, with a form on it, is exactly a
+session log. So the rules are about the way out:
+
+- **The page says what happened and offers the cure.** `toastError`
+  recognises the failure (`isStalePageError`), says the app was updated, and
+  keeps the message up for two minutes with a **Reload** button. The reload
+  is a full load: `router.refresh()` fetches data for the code the page
+  already has, and the code is what is out of date. Pressing Save again does
+  not stack a second copy (`ToastOptions.key`). An uncaught one reaches
+  `ErrorView`, which offers Reload instead of a "Try again" that would fail
+  the same way.
+- **A page that asks for a reload makes the reload free first**, and only
+  promises what it did (`afterReload`). The wrap-up's answers live on the
+  stopped session, which the tab already stores (`WrapUpDraft` —
+  docs/focus-sessions.md). The session form is a dialog with nowhere to keep
+  anything, so on this failure it sets its entries aside
+  (`src/lib/session-form-draft.ts`) and takes them back when it is next
+  opened for the same thing — the same session, or a new one on the same
+  track. That is not an autosave: closing the form or saving it drops them,
+  and they are not offered back after twelve hours.
+- **The host can stop it arising.** With `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY`
+  set, the key never changes, so neither do the ids, and an old page's save
+  lands on the new server. Both halves were checked with real builds: same
+  key, a page from one build saved to the next; new key, it got the message,
+  reloaded, and saved. The README has the steps.
+
+`e2e/stale-tab.spec.ts` makes a page out of date by sending ids the server
+has never heard of; everything after that is the real server and the real
+page.
 
 ## Navigation and chrome
 

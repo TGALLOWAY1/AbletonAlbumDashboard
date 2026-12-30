@@ -14,6 +14,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { actionErrorMessage, isStalePageError } from "@/lib/action-errors";
 import { AUDIO_ACCEPT, AUDIO_FORMAT_HINT } from "@/lib/audio-upload";
 import { matchExportToTrack } from "@/lib/exports";
 import { cn } from "@/lib/utils";
@@ -55,7 +56,7 @@ export function AddBouncesDialog({
   tracks: { id: string; name: string }[];
 }) {
   const router = useRouter();
-  const { toast } = useToast();
+  const { toast, toastError } = useToast();
   const inputId = useId();
   const input = useRef<HTMLInputElement>(null);
   const [rows, setRows] = useState<Row[]>([]);
@@ -95,7 +96,10 @@ export function AddBouncesDialog({
       } catch (e) {
         failures += 1;
         patch(row.key, { state: "failed" });
-        toast(`${row.file.name}: ${(e as Error).message || "the upload failed."}`);
+        // One out-of-date page fails every file the same way; say that once,
+        // not once per file with a file name in front.
+        if (isStalePageError(e)) toastError(e);
+        else toast(`${row.file.name}: ${actionErrorMessage(e, "the upload failed.")}`);
       }
     }
     setWorking(false);

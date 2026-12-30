@@ -14,6 +14,7 @@ import { formatSessionTime } from "@/lib/starter-run";
 import { useToast } from "@/components/toast";
 import { BackLink } from "@/components/back-link";
 import { leaveFor } from "@/lib/nav-stack";
+import { isStalePageError } from "@/lib/action-errors";
 
 export function StarterSessionWrapUp({ onLeave }: {
   /** Called just before the session is reset on the way out, so the log page
@@ -25,7 +26,7 @@ export function StarterSessionWrapUp({ onLeave }: {
   const pathname = usePathname() ?? "/focus/log";
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState("");
-  const { toast } = useToast();
+  const { toast, toastError } = useToast();
   const run = ctx.starter;
   if (!run) return null;
 
@@ -50,7 +51,13 @@ export function StarterSessionWrapUp({ onLeave }: {
       onLeave?.();
       ctx.reset();
       leaveFor(router, pathname, "/session-starters");
-      } catch {
+      } catch (e) {
+        // Everything on this page is kept on the session, so the reload an
+        // out-of-date page needs loses nothing.
+        if (isStalePageError(e)) {
+          toastError(e, { afterReload: "Your session is kept." });
+          return;
+        }
         setError("Could not save your session. Check your connection and try again; your work is still in this tab.");
       }
     });

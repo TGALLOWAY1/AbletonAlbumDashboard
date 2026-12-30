@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { STALE_PAGE_MESSAGE, isStalePageError } from "@/lib/action-errors";
 
 export function ErrorView({
   error,
@@ -17,6 +18,25 @@ export function ErrorView({
   fallbackLabel: string;
   title?: string;
 }) {
+  // A save that nothing caught, from a page older than the server (see
+  // `action-errors.ts`). "Try again" would re-render the same old page and
+  // fail the same way; the only thing that helps is loading the new one.
+  if (isStalePageError(error)) {
+    return (
+      <div className="mx-auto max-w-xl">
+        <h1 className="mb-4 text-2xl font-semibold tracking-tight">This page is out of date</h1>
+        <Card>
+          <CardContent className="p-4 text-sm">
+            <p>{STALE_PAGE_MESSAGE}</p>
+          </CardContent>
+        </Card>
+        <div className="mt-4 flex gap-2">
+          <Button onClick={() => window.location.reload()}>Reload</Button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="mx-auto max-w-xl">
       <h1 className="mb-4 text-2xl font-semibold tracking-tight">{title}</h1>

@@ -66,6 +66,7 @@ Required environment variables (see `.env.example`):
 | `SUPABASE_SERVICE_ROLE_KEY` | Server-only secret; the server reads and writes with it |
 | `OWNER_EMAIL` | Optional. Turns the sign-in gate on — see below |
 | `MACHINE_TOKENS` | Optional. Keys for programs, limited to `/api/machine/*` and the scopes listed — see [docs/machine-access.md](docs/machine-access.md) |
+| `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` | Optional, server-only secret. Lets a tab that was open during an update keep saving — see "Deploy" below |
 
 ## Sign-in
 
@@ -266,6 +267,28 @@ them, and the browser tests, on every pull request. See
 4. Deploy.
 5. Turn sign-in on (see "Sign-in" above) before sharing the address with
    anyone — or putting anything in it you would mind a stranger reading.
+
+### A tab left open across an update
+
+A page calls the server's functions by ids the build worked out from a key it
+made up. The build keeps that key for 14 days. Deploy after a longer gap and
+every id changes at once: a tab that was opened before the update asks for
+functions the server no longer has by those names, and can save nothing until
+it is reloaded. The app says so when it happens and offers the reload, and
+nothing entered is lost by it — but it is one failed save per open tab.
+
+To stop it happening, give the build a key that does not change:
+
+```bash
+openssl rand -base64 32
+```
+
+Set the output as `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` in Project Settings →
+Environment Variables, for Production and Preview, and redeploy. It is a
+secret (it also encrypts values a server function closes over), so it goes
+in the host's settings and nowhere else. The one update that introduces it
+changes the ids one last time. Renaming a file under `src/app/actions/` or a
+function in it still changes that function's id, key or no key.
 
 ## Project structure
 

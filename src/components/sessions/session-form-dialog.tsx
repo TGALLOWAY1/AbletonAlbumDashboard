@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { format } from "date-fns";
 import {
@@ -21,6 +21,13 @@ import { SessionTypePicker } from "@/components/session-type-picker";
 import { completeSession, updateSession } from "@/app/actions/sessions";
 import { useToast } from "@/components/toast";
 import { formatDuration } from "@/lib/utils";
+import { isStalePageError } from "@/lib/action-errors";
+import {
+  dropSessionFormDraft,
+  keepSessionFormDraft,
+  keptSessionFormDraft,
+  sessionFormScope,
+} from "@/lib/session-form-draft";
 import { type SessionTypeRow } from "@/lib/types";
 
 /**
@@ -131,7 +138,29 @@ export function SessionFormDialog({
   );
   const [notesMd, setNotesMd] = useState(session?.notesMd ?? "");
   const [pending, startTx] = useTransition();
-  const { toast } = useToast();
+  const { toast, toastError } = useToast();
+
+  // What this form was holding when a save failed because the page was out
+  // of date, and the page was reloaded to fix that (`session-form-draft.ts`).
+  // Storage is outside React, and it is only worth reading at the moment the
+  // form opens — so this is an effect, and it sets state.
+  const scope = sessionFormScope({ sessionId: session?.id ?? null, fixedTrackId });
+  useEffect(() => {
+    if (!open) return;
+    const kept = keptSessionFormDraft(scope);
+    if (!kept) return;
+    /* eslint-disable react-hooks/set-state-in-effect */
+    // A form opened from a track stays on that track, whatever was kept.
+    setTrackId(fixedTrackId ?? kept.trackId);
+    setSessionTypeId(kept.sessionTypeId);
+    setStart(kept.start);
+    setMinutes(kept.minutes);
+    setProgressImpact(kept.progressImpact);
+    setEnjoyment(kept.enjoyment);
+    setNotesMd(kept.notesMd);
+    /* eslint-enable react-hooks/set-state-in-effect */
+    toast("Back as you left it — nothing was saved yet.", { key: "session-form-restored" });
+  }, [open, scope, fixedTrackId, toast]);
 
   const durationSec = useMemo(() => {
     if (!/^\d+$/.test(minutes)) return 0;
@@ -169,7 +198,11 @@ export function SessionFormDialog({
   };
 
   const handleOpenChange = (next: boolean) => {
-    if (!next) reset();
+    if (!next) {
+      reset();
+      // Closed without saving: the entries were let go, kept ones included.
+      dropSessionFormDraft(scope);
+    }
     onOpenChange(next);
   };
 
@@ -205,12 +238,32 @@ export function SessionFormDialog({
             notesMd,
           });
         }
+        dropSessionFormDraft(scope);
         if (!editing) reset();
         onOpenChange(false);
         onSaved?.();
         router.refresh();
       } catch (e) {
-        toast((e as Error).message);
+        // An out-of-date page is cured by a reload, and a reload empties
+        // this form — so set the entries aside first, and only promise that
+        // if it worked.
+        const kept =
+          isStalePageError(e) &&
+          keepSessionFormDraft(scope, {
+            trackId,
+            sessionTypeId,
+            start,
+            minutes,
+            progressImpact,
+            enjoyment,
+            notesMd,
+          });
+        toastError(
+          e,
+          kept
+            ? { afterReload: "What you entered is kept — open this form again after reloading." }
+            : undefined,
+        );
       }
     });
   };

@@ -312,7 +312,7 @@ export function TrackTodoList({
   const [detailsOpen, setDetailsOpen] = useState(false);
   const detailsPanelId = useId();
   const inputRef = useRef<HTMLInputElement | null>(null);
-  const { toast } = useToast();
+  const { toast, toastError } = useToast();
 
   // Reorder state. `dragId` is the row being moved, `overId` the row whose
   // slot it takes on release. The list deliberately does NOT reshuffle live —
@@ -331,7 +331,7 @@ export function TrackTodoList({
       try {
         await reorderTrackTodos({ trackId, orderedIds: ids });
       } catch (e) {
-        toast((e as Error).message);
+        toastError(e);
       }
     });
   };
@@ -412,7 +412,7 @@ export function TrackTodoList({
       try {
         await addTrackTodo({ trackId, description, estimatedMinutes, category });
       } catch (e) {
-        toast((e as Error).message);
+        toastError(e);
       }
     });
     inputRef.current?.focus();
@@ -425,7 +425,7 @@ export function TrackTodoList({
       try {
         await toggleTrackTodo(item.id, next, trackId);
       } catch (e) {
-        toast((e as Error).message);
+        toastError(e);
       }
     });
   };
@@ -480,7 +480,7 @@ export function TrackTodoList({
           });
         }
       } catch (e) {
-        toast((e as Error).message);
+        toastError(e);
       }
     });
   };
@@ -506,7 +506,7 @@ export function TrackTodoList({
       try {
         await deleteTrackTodo(id, trackId);
       } catch (e) {
-        toast((e as Error).message);
+        toastError(e);
       }
     });
   };

@@ -56,7 +56,7 @@ those, the dead-code check and the browser tests on every pull request.
 | Sign-in | [docs/sign-in.md](docs/sign-in.md) | The gate, the proxy and its stamp, the two server clients, Storage's owner-only policies. |
 | Programs | [docs/machine-access.md](docs/machine-access.md) | Machine tokens: scopes, `/api/machine/*`, minting, revoking, writing a route. |
 | Export | [docs/export.md](docs/export.md) | The manifest, why a failed read fails the download. |
-| Conventions | [docs/conventions.md](docs/conventions.md) | Triggers, embeds, chrome, Back, toasts, artwork, 16px fields, container layouts, the phone's width. |
+| Conventions | [docs/conventions.md](docs/conventions.md) | Triggers, embeds, chrome, Back, toasts, a page from before the last update, artwork, 16px fields, container layouts, the phone's width. |
 | Tests, CI, migrations | [docs/testing.md](docs/testing.md) | The test layers, the local stack, writing a browser test, CI, how a migration is written and applied. |
 | Session starters | [docs/session-starters.md](docs/session-starters.md) | The starter gallery and its storage. |
 
@@ -163,6 +163,17 @@ exception). `e2e/phone.spec.ts` exercises the phone page.
   it throws, and its own error boundary costs one card.
 - User-facing errors go through `useToast()`, never `window.alert()`. Write
   the message for the person — never a raw Zod string.
+- **A caught error goes to `toastError(e)`, whole — never
+  `toast(e.message)`** (ESLint refuses it): a page from before the last
+  update and anything thrown on the server in production both arrive in the
+  framework's words.
+- **A server action that refuses returns its reason (`{ error }`).** A
+  thrown message never reaches the browser in a production build. (Older
+  actions still throw — a known gap; do not add to it.)
+- **A page that asks for a reload makes the reload free first.** The
+  wrap-up's answers live on the session (`ctx.wrapUp`), never in component
+  state; a session's times come from when it was stopped (`loggedWindow`),
+  never from when a page opened.
 - Optimistic UI uses React 19's `useOptimistic` (see `TrackTodoList`).
 - Never fork `TrackTodoList` or its actions; they take
   `trackId: string | null`.
