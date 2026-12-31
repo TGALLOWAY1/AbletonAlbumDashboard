@@ -103,7 +103,7 @@ export function TrackLogPane({
   const [file, setFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
   const [sunoSourceId, setSunoSourceId] = useState<string | null>(null);
-  const { toast } = useToast();
+  const { toast, toastError } = useToast();
 
   // A finished task is still editable from here: this timeline is the only
   // place completed tasks appear, so ticking one by mistake has to be
@@ -121,7 +121,7 @@ export function TrackLogPane({
       try {
         await toggleTrackTodo(task.id, false, trackId);
       } catch (e) {
-        toast((e as Error).message);
+        toastError(e);
       }
     });
   };
@@ -133,7 +133,7 @@ export function TrackLogPane({
       try {
         await deleteTrackTodo(task.id, trackId);
       } catch (e) {
-        toast((e as Error).message);
+        toastError(e);
       }
     });
   };
@@ -196,7 +196,7 @@ export function TrackLogPane({
       setFile(null);
       setLabel("");
     } catch (e) {
-      toast((e as Error).message);
+      toastError(e);
     } finally {
       setUploading(false);
     }

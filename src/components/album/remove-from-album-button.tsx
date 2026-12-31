@@ -15,7 +15,7 @@ export function RemoveFromAlbumButton({
   albumId: string;
 }) {
   const [pending, start] = useTransition();
-  const { toast } = useToast();
+  const { toast, toastError } = useToast();
 
   return (
     <Button
@@ -31,7 +31,7 @@ export function RemoveFromAlbumButton({
             await assignTracksToAlbum(null, [trackId]);
             toast(`Removed "${trackName}" from album`);
           } catch (e) {
-            toast((e as Error).message);
+            toastError(e);
           }
         })
       }

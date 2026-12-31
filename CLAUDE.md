@@ -40,7 +40,7 @@ those, the dead-code check and the browser tests on every pull request.
 - The sign-in gate → `src/proxy.ts`, rules in `src/lib/auth/`
 - Routes for programs → `src/app/api/machine/`
 - Migrations → `supabase/migrations/`; the local stack's config → `supabase/config.jsonc`
-- Browser tests → `e2e/`; CI and the migration workflow → `.github/workflows/`
+- Browser tests → `e2e/`; CI → `.github/workflows/ci.yml`
 
 ## The docs
 
@@ -56,7 +56,7 @@ those, the dead-code check and the browser tests on every pull request.
 | Sign-in | [docs/sign-in.md](docs/sign-in.md) | The gate, the proxy and its stamp, the two server clients, Storage's owner-only policies. |
 | Programs | [docs/machine-access.md](docs/machine-access.md) | Machine tokens: scopes, `/api/machine/*`, minting, revoking, writing a route. |
 | Export | [docs/export.md](docs/export.md) | The manifest, why a failed read fails the download. |
-| Conventions | [docs/conventions.md](docs/conventions.md) | Triggers, embeds, chrome, Back, toasts, artwork, 16px fields, container layouts, the phone's width. |
+| Conventions | [docs/conventions.md](docs/conventions.md) | Triggers, embeds, chrome, Back, toasts, a page from before the last update, artwork, 16px fields, container layouts, the phone's width. |
 | Tests, CI, migrations | [docs/testing.md](docs/testing.md) | The test layers, the local stack, writing a browser test, CI, how a migration is written and applied. |
 | Session starters | [docs/session-starters.md](docs/session-starters.md) | The starter gallery and its storage. |
 
@@ -98,9 +98,10 @@ exception). `e2e/phone.spec.ts` exercises the phone page.
 
 - A migration is `supabase/migrations/NNNN_name.sql`: the next unused number,
   contiguous, used once. **Re-check the number before merging.**
-- Apply with `supabase db push` (or let the deploy workflow do it), never by
-  pasting into the dashboard. **Never run SQL against production that is not
-  a file in that directory.** If one must go in through the Supabase MCP
+- **Merging to `main` applies a migration to production** (Supabase's GitHub
+  integration, within a minute, before the new build is live). By hand it is
+  `supabase db push`, never pasting into the dashboard. **Never run SQL
+  against production that is not a file in that directory.** If one must go in through the Supabase MCP
   tools, name it after the file and repair its recorded version to `NNNN`.
 - **Reads must degrade, writes must explain.** A read that meets a missing
   column or table retries without it or returns empty and logs which file to
@@ -108,7 +109,8 @@ exception). `e2e/phone.spec.ts` exercises the phone page.
   write returns a `MIGRATION_*_MISSING_MESSAGE`. Helpers:
   `src/lib/migration-errors.ts`.
 - A `drop table` / `drop column` carries a `DATA LOSS` note in the file's
-  header, and the deploy workflow will not apply it without a person.
+  header. **Nothing holds it back: merging it runs it**, so the review of the
+  pull request is the only gate.
 - **Something the previous build still reads is removed in two releases**:
   stop reading it, then drop it later. (`track_stages` is mid-way.)
 - A new table goes in `EXPORT_TABLES` (`src/lib/export/manifest.ts`) and
@@ -161,6 +163,17 @@ exception). `e2e/phone.spec.ts` exercises the phone page.
   it throws, and its own error boundary costs one card.
 - User-facing errors go through `useToast()`, never `window.alert()`. Write
   the message for the person — never a raw Zod string.
+- **A caught error goes to `toastError(e)`, whole — never
+  `toast(e.message)`** (ESLint refuses it): a page from before the last
+  update and anything thrown on the server in production both arrive in the
+  framework's words.
+- **A server action that refuses returns its reason (`{ error }`).** A
+  thrown message never reaches the browser in a production build. (Older
+  actions still throw — a known gap; do not add to it.)
+- **A page that asks for a reload makes the reload free first.** The
+  wrap-up's answers live on the session (`ctx.wrapUp`), never in component
+  state; a session's times come from when it was stopped (`loggedWindow`),
+  never from when a page opened.
 - Optimistic UI uses React 19's `useOptimistic` (see `TrackTodoList`).
 - Never fork `TrackTodoList` or its actions; they take
   `trackId: string | null`.

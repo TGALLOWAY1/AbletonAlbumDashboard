@@ -16,7 +16,7 @@ export function AlbumDangerZone({
   albumTitle: string | null;
 }) {
   const [pending, start] = useTransition();
-  const { toast } = useToast();
+  const { toastError } = useToast();
   const router = useRouter();
   const displayTitle = albumTitle?.trim() || "Untitled album";
 
@@ -46,7 +46,7 @@ export function AlbumDangerZone({
               try {
                 await deleteAlbum(albumId);
               } catch (e) {
-                toast((e as Error).message);
+                toastError(e);
                 return;
               }
               // The server action doesn't redirect (redirect() would throw

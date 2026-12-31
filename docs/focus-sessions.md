@@ -41,6 +41,23 @@ runner, the wrap-up page and the controls they share with the dashboard.
   column. They are read off the session until the field is edited, not
   copied at mount — a hard reload restores the session after the page's
   first render.
+- **The wrap-up comes back from a reload as it was left.** A stopped session
+  is kept in the tab's storage until it is logged, so a reload always kept
+  the time — and used to lose everything else. Two faults, found when a page
+  that could not save needed reloading (docs/conventions.md, "A page from
+  before the last update"):
+  - *The answers were component state.* They are now `ctx.wrapUp`
+    (`WrapUpDraft`, `src/lib/wrap-up.ts`), stored and restored with the
+    session and cleared with it. A key that is absent has not been touched,
+    which is what "read off the session until the field is edited" now
+    means; `patchWrapUp` writes only the keys it is passed.
+  - *The times were "now, when this page opened".* After a reload the page
+    first renders before the session is read back, with no time worked, and
+    it froze that: a two-hour session was saved as starting and ending at
+    the reload, zero seconds long. A session ended when it was stopped —
+    `loggedWindow` takes the end from `stoppedAtMs` and the start from the
+    time worked, as the starter wrap-up always did. **A session's times
+    never come from when a page was opened.**
 - **Start, Stop and Save are a bar pinned above the phone's bottom nav**
   (`APP_CHROME.phoneActionBar`, on the focus runner's controls and the
   wrap-up's Save). `max-md:` only — it is placed against the viewport and

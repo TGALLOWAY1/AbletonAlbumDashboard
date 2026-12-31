@@ -106,7 +106,7 @@ export function FinishWorkspace({
   maxPinned: number;
 }) {
   const router = useRouter();
-  const { toast } = useToast();
+  const { toast, toastError } = useToast();
   const [pending, startTransition] = useTransition();
   const [busy, setBusy] = useState<Set<string>>(new Set());
   const [finishing, setFinishing] = useState(false);
@@ -120,7 +120,7 @@ export function FinishWorkspace({
         const result = await action();
         if (result && result.error) toast(result.error);
       } catch (e) {
-        toast((e as Error).message || "That did not save. Please try again.");
+        toastError(e);
       } finally {
         setBusy((prev) => {
           const next = new Set(prev);

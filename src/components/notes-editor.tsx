@@ -19,7 +19,7 @@ export function NotesEditor({
   const [editing, setEditing] = useState(initial.trim() === "");
   const [value, setValue] = useState(initial);
   const [pending, start] = useTransition();
-  const { toast } = useToast();
+  const { toastError } = useToast();
 
   const save = () => {
     start(async () => {
@@ -27,7 +27,7 @@ export function NotesEditor({
         await updateNotes(trackId, value);
         setEditing(false);
       } catch (e) {
-        toast((e as Error).message);
+        toastError(e);
       }
     });
   };

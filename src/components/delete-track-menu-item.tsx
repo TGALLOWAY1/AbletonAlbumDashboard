@@ -13,7 +13,7 @@ export function DeleteTrackMenuItem({
   trackName: string;
 }) {
   const [pending, start] = useTransition();
-  const { toast } = useToast();
+  const { toastError } = useToast();
 
   return (
     <DropdownMenuItem
@@ -25,7 +25,7 @@ export function DeleteTrackMenuItem({
           try {
             await deleteTrack(trackId);
           } catch (err) {
-            toast((err as Error).message);
+            toastError(err);
           }
         });
       }}

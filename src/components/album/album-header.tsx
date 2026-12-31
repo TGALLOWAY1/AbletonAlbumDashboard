@@ -85,7 +85,7 @@ function CoverEditor({ album }: { album: AlbumHeaderAlbum }) {
   const [open, setOpen] = React.useState(false);
   const [url, setUrl] = React.useState(album.cover_image_url ?? "");
   const [pending, start] = React.useTransition();
-  const { toast } = useToast();
+  const { toast, toastError } = useToast();
 
   // The dialog is the only place the draft URL lives; reopening it should
   // always start from what is actually saved.
@@ -101,7 +101,7 @@ function CoverEditor({ album }: { album: AlbumHeaderAlbum }) {
         setOpen(false);
         toast(url ? "Cover updated" : "Cover removed");
       } catch (e) {
-        toast((e as Error).message);
+        toastError(e);
       }
     });
   }
@@ -172,7 +172,7 @@ function TitleEditor({ album }: { album: AlbumHeaderAlbum }) {
   const [editing, setEditing] = React.useState(false);
   const [value, setValue] = React.useState(album.title ?? "");
   const [pending, start] = React.useTransition();
-  const { toast } = useToast();
+  const { toast, toastError } = useToast();
 
   function begin() {
     setValue(album.title ?? "");
@@ -190,7 +190,7 @@ function TitleEditor({ album }: { album: AlbumHeaderAlbum }) {
         setEditing(false);
         toast("Album renamed");
       } catch (e) {
-        toast((e as Error).message);
+        toastError(e);
       }
     });
   }
@@ -268,7 +268,7 @@ function TitleEditor({ album }: { album: AlbumHeaderAlbum }) {
 
 function SetActiveButton({ album }: { album: AlbumHeaderAlbum }) {
   const [pending, start] = React.useTransition();
-  const { toast } = useToast();
+  const { toast, toastError } = useToast();
 
   if (album.is_active) return null;
 
@@ -283,7 +283,7 @@ function SetActiveButton({ album }: { album: AlbumHeaderAlbum }) {
             await setActiveAlbum(album.id);
             toast("Album set active");
           } catch (e) {
-            toast((e as Error).message);
+            toastError(e);
           }
         })
       }
@@ -298,7 +298,7 @@ function GenreControl({ album }: { album: AlbumHeaderAlbum }) {
   const [editing, setEditing] = React.useState(false);
   const [value, setValue] = React.useState(album.genre ?? "");
   const [pending, start] = React.useTransition();
-  const { toast } = useToast();
+  const { toast, toastError } = useToast();
 
   function begin() {
     setValue(album.genre ?? "");
@@ -316,7 +316,7 @@ function GenreControl({ album }: { album: AlbumHeaderAlbum }) {
         setEditing(false);
         toast(next.trim() ? "Genre updated" : "Genre cleared");
       } catch (e) {
-        toast((e as Error).message);
+        toastError(e);
       }
     });
   }
@@ -384,7 +384,7 @@ function GenreControl({ album }: { album: AlbumHeaderAlbum }) {
 function StartDateControl({ album }: { album: AlbumHeaderAlbum }) {
   const [editing, setEditing] = React.useState(false);
   const [pending, start] = React.useTransition();
-  const { toast } = useToast();
+  const { toast, toastError } = useToast();
 
   const label = album.start_date
     ? format(parseISO(album.start_date), "MMM d, yyyy")
@@ -397,7 +397,7 @@ function StartDateControl({ album }: { album: AlbumHeaderAlbum }) {
         setEditing(false);
         toast(next ? "Start date updated" : "Start date cleared");
       } catch (e) {
-        toast((e as Error).message);
+        toastError(e);
       }
     });
   }

@@ -87,6 +87,16 @@ does not occur from Next 16.3; the app is on 16.5.3.
 `settled()` deliberately does not wait for the network to go quiet, so the
 specs keep acting inside the window where that happened.
 
+The second came from production: a tab left open across an update could not
+save a session (docs/conventions.md, "A page from before the last update").
+Reproducing it in a browser found two more on the way out of it. Reloading
+the wrap-up — the cure — kept the session and emptied every answer, and then
+saved the session as zero seconds long. And a refusal a server action
+*throws* is shown in a production build as "Minified React error #441",
+never as the sentence that was written; every unit test and `pnpm dev` show
+the sentence. All three are things only a built app in a browser does, and
+none of the specs had ever made a save fail. `e2e/stale-tab.spec.ts` does.
+
 ## CI
 
 `.github/workflows/ci.yml`, on every pull request and every push to `main`:
@@ -149,47 +159,57 @@ What follows is how one gets applied.
     supabase db push --dry-run            # what would be applied
     supabase db push
 
-### Production, by machine
+### Production, on merge
 
-`.github/workflows/migrate.yml` runs `supabase db push` after a production
-deploy succeeds, so a merged migration is applied within about a minute
-instead of whenever someone remembers.
+Merging to `main` applies outstanding migrations to production. Supabase's
+GitHub integration does it: the production project is linked to `main`, and
+on each merge it runs whatever in `supabase/migrations/` the database has
+not recorded. Nobody has to remember.
 
-**It is off until you switch it on.** Add one repository secret (GitHub →
-Settings → Secrets and variables → Actions):
+What that looked like for 0046 (PR #102, 2026-12-30, times UTC):
 
-| Secret | Value |
+| | |
 |---|---|
-| `SUPABASE_DB_URL` | The production database's **session pooler** connection string, password included (Supabase → Connect → Session pooler). The pooler rather than the direct address because GitHub's runners have no IPv6. |
+| 05:16:15 | merged |
+| 05:16:49 | 0046's statements appear in production's Postgres log |
+| 05:17:18 | Vercel reports the production deploy ready |
 
-Without it every run ends at its first step and says so.
+Three things follow from it:
 
-How it behaves:
+- **The database changes first.** For about half a minute the *previous*
+  build runs against the new schema — and for as long as it takes to fix if
+  the deploy fails. A migration has to be safe for the build that is already
+  live, which is the reason for the two-release rule below.
+- **Merging a migration is applying it — a `DATA LOSS` one included.**
+  Nothing holds a destructive migration back for a second look. The review
+  of the pull request is the only gate, which is why the header has to say
+  exactly what is lost.
+- **It can fail without anyone hearing.** Before the recorded history was
+  repaired (README, "Migration history") four merged migrations never
+  reached production and nothing said so. After merging a migration, look:
+  the Supabase check on the merge commit should be green, and
+  `supabase db push --dry-run` should have nothing to apply.
 
-- **After the deploy, not before.** The app is written so that a new build
-  tolerates an old database ("reads degrade, writes explain"), not the
-  reverse — so the build goes out first and the database follows.
-- **It checks out the commit that was deployed**, not whatever `main` has
-  since become.
-- **It lists before it applies.** The run's summary names each waiting file.
-- **A migration marked `DATA LOSS` is never applied by a deploy.** The run
-  stops and says so. Read the migration's header, then run the workflow by
-  hand (Actions → Apply migrations → Run workflow) with *Apply* and *Allow
-  data loss* ticked.
-- **Run by hand with nothing ticked, it is a dry run.** That is the right
-  first thing to do after adding the secret: it should report that the
-  database is up to date (or list exactly what you expect).
+The integration's *preview* side is not what exercises a migration before it
+merges: on #102 its check was skipped and no preview database was made. CI's
+`supabase start` is what does that.
 
-It has been exercised against the local stack — the dry run, the plan
-reader (`scripts/migration-plan.mjs`) and a non-interactive apply — but its
-first run against production will be yours.
+**There is deliberately no workflow here that runs `supabase db push`.** One
+was added in #102, to run after each production deploy, on the belief that
+migrations were still applied by hand. The log above showed the integration
+had applied 0046 before that deploy had even finished, so the workflow was
+removed: a second thing applying migrations is one too many, and its promise
+to hold back a `DATA LOSS` migration could not be kept by whoever is second
+in line.
 
 ### Removing something the previous build still reads
 
-A deploy and its migration are two steps, and for about a minute the new
-build runs against the old database. The reverse also happens: roll a deploy
-back and the old build runs against the new database. So a table or column
-that the *previous* build reads is removed in two releases, not one:
+A merge changes the database about half a minute before the new build is
+live (above), so the previous build always meets the new schema — briefly on
+a good day, for as long as it takes if the deploy fails or is rolled back.
+The reverse happens when a migration fails to apply: the new build meets the
+old schema. So a table or column that the *previous* build reads is removed
+in two releases, not one:
 
 1. A release that stops reading it (and, if needed, a migration that copies
    what it held somewhere else).
@@ -199,7 +219,10 @@ that the *previous* build reads is removed in two releases, not one:
 copied what the retired stage bars implied into `tracks.milestone` and
 stopped new tracks seeding stage rows; the app now reads the table only for
 a track with no milestone, on a database that has not had 0046. The table
-itself is still there. Once this build is live and 0046 is applied, the
-follow-up is a migration that drops `track_stages` (marked `DATA LOSS`),
-together with removing `suggestLegacyMilestones` in `src/lib/data/tracks.ts`,
-the table's entry in `EXPORT_TABLES` and its block in `database.types.ts`.
+itself is still there. That build went live and 0046 was applied on
+2026-12-30, so the second step is open: a migration that drops
+`track_stages` (marked `DATA LOSS`), together with removing
+`suggestLegacyMilestones` in `src/lib/data/tracks.ts`, the table's entry in
+`EXPORT_TABLES` and its block in `database.types.ts`. Leave it until you
+would no longer roll the deploy back past #102 — a build from before it
+reads the table on every track page.

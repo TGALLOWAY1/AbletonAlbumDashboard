@@ -12,6 +12,7 @@ import type { ChecklistItem } from "@/components/session-todo-checklist";
 import { readTargetMs } from "@/lib/focus-timer";
 import { toSessionKind, type SessionKind } from "@/lib/session-kinds";
 import { starterRunSchema, type StarterRun } from "@/lib/starter-run";
+import { readWrapUpDraft, type WrapUpDraft } from "@/lib/wrap-up";
 
 /**
  * The plan a session was started from: how to tell it is done, the first
@@ -93,6 +94,9 @@ type FocusSessionState = {
   // session started without a plan. Saved as `sessions.workflow`.
   kind: SessionKind | null;
   brief: SessionBrief | null;
+  // What has been filled in on the wrap-up. Kept here, with the session it
+  // describes, so it is stored and restored with it — see `WrapUpDraft`.
+  wrapUp: WrapUpDraft;
 };
 
 const INITIAL_STATE: FocusSessionState = {
@@ -112,6 +116,7 @@ const INITIAL_STATE: FocusSessionState = {
   targetMs: null,
   kind: null,
   brief: null,
+  wrapUp: {},
 };
 
 export type StartInput = {
@@ -153,6 +158,8 @@ type FocusSessionContextValue = FocusSessionState & {
   setTrack: (trackId: string | null, trackName: string | null) => void;
   /** Changes the session type mid-session. */
   setSessionType: (sessionTypeId: string | null) => void;
+  /** Records answers on the wrap-up; only the keys passed are changed. */
+  patchWrapUp: (patch: WrapUpDraft) => void;
   /**
    * True while something on the page is already drawing this session's clock
    * and controls — the dashboard's Focus Timer widget, when it is on screen.
@@ -202,6 +209,7 @@ export function FocusSessionProvider({ children }: { children: React.ReactNode }
         targetMs: readTargetMs(stored.targetMs),
         kind: toSessionKind(stored.kind),
         brief: readBrief(stored.brief),
+        wrapUp: readWrapUpDraft(stored.wrapUp),
       };
       if (!["idle", "running", "paused", "stopped"].includes(parsed.phase) ||
           !Number.isFinite(parsed.accumulatedMs) || parsed.accumulatedMs < 0 ||
@@ -264,6 +272,7 @@ export function FocusSessionProvider({ children }: { children: React.ReactNode }
       targetMs: readTargetMs(input.targetMs),
       kind: input.kind ?? null,
       brief: input.brief ?? null,
+      wrapUp: {},
     });
   }, []);
 
@@ -332,6 +341,10 @@ export function FocusSessionProvider({ children }: { children: React.ReactNode }
     setState((prev) => ({ ...prev, sessionTypeId }));
   }, []);
 
+  const patchWrapUp = useCallback((patch: WrapUpDraft) => {
+    setState((prev) => ({ ...prev, wrapUp: { ...prev.wrapUp, ...patch } }));
+  }, []);
+
   const showTimerSurface = useCallback(() => {
     let withdrawn = false;
     setTimerSurfaces((n) => n + 1);
@@ -363,6 +376,7 @@ export function FocusSessionProvider({ children }: { children: React.ReactNode }
     seedGoal,
     setTrack,
     setSessionType,
+    patchWrapUp,
     timerSurfaceShown: timerSurfaces > 0,
     showTimerSurface,
   };

@@ -125,7 +125,7 @@ function DeleteSessionDialog({
 }) {
   const router = useRouter();
   const [pending, startTx] = useTransition();
-  const { toast } = useToast();
+  const { toast, toastError } = useToast();
 
   const label = [
     when && !Number.isNaN(when.getTime())
@@ -144,7 +144,7 @@ function DeleteSessionDialog({
         toast("Session deleted.");
         router.refresh();
       } catch (e) {
-        toast((e as Error).message);
+        toastError(e);
       }
     });
   };

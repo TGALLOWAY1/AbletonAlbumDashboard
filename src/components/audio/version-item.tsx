@@ -34,7 +34,7 @@ export function VersionItem({
       version.duration_seconds,
     );
   const [pending, start] = useTransition();
-  const { toast } = useToast();
+  const { toastError } = useToast();
 
   const remove = () => {
     if (!confirm(`Delete version "${version.label}"?`)) return;
@@ -42,7 +42,7 @@ export function VersionItem({
       try {
         await deleteVersion(version.id, trackId);
       } catch (e) {
-        toast((e as Error).message);
+        toastError(e);
       }
     });
   };

@@ -47,6 +47,7 @@ import { StarterSessionWrapUp } from "@/components/session-starters/session-wrap
 import { leaveFor } from "@/lib/nav-stack";
 import { cn } from "@/lib/utils";
 import { carrySessionNotes } from "@/lib/handoff";
+import { loggedWindow } from "@/lib/wrap-up";
 import { APP_CHROME } from "@/lib/layout-chrome";
 
 /**
@@ -126,31 +127,33 @@ export function SessionLogPage({
   // without this the page flashed "No session to log" beside the
   // "Session logged" toast.
   const [leaving, setLeaving] = useState(false);
-  const { toast } = useToast();
+  const { toast, toastError } = useToast();
 
-  // Freeze the start/end window once, when the page first has a session, so the
-  // displayed "Started" time and the saved start/end don't drift on re-render.
-  const [timeWindow] = useState(() => {
-    const ended = new Date();
-    const started = new Date(ended.getTime() - ctx.accumulatedMs);
-    return { startedAt: started, endedAt: ended };
+  // The session ended when it was stopped, and that is what is shown and
+  // saved (`loggedWindow`). This page's own opening is only the stand-in for
+  // a session that got here without being stopped.
+  const [openedAtMs] = useState(() => Date.now());
+  const timeWindow = loggedWindow({
+    stoppedAtMs: ctx.stoppedAtMs,
+    accumulatedMs: ctx.accumulatedMs,
+    openedAtMs,
   });
 
-  // The time split, once someone has touched it. Until then it is read off
-  // the session (below), not copied in at mount: a hard reload restores the
-  // session after this page's first render, the same reason the carried
-  // notes are derived.
-  const [activityEdits, setActivityEdits] = useState<ActivityState | null>(null);
-  const [goalAchieved, setGoalAchieved] = useState<boolean | null>(null);
-  const [progressImpact, setProgressImpact] = useState<number | null>(null);
-  const [enjoyment, setEnjoyment] = useState<number | null>(null);
-  // Notes typed while the timer ran are carried into the wrap-up rather than
-  // asked for again: into "What changed" when the session was on a song, into
-  // the session note when it was not. They are read off the session until the
-  // field is edited — not copied at mount — because a hard reload restores
-  // the session a tick after this page first renders.
-  const [generalNote, setGeneralNote] = useState("");
-  const [noteTouched, setNoteTouched] = useState(false);
+  // Every answer on this page is kept on the session (`WrapUpDraft`), not in
+  // this component, so a reload brings the page back as it was left. A key
+  // that is absent has not been touched: its field shows what it starts with
+  // — read off the session each render, not copied in at mount, because a
+  // hard reload restores the session a tick after this page first renders.
+  const draft = ctx.wrapUp;
+  const patchDraft = ctx.patchWrapUp;
+  // The time split, once someone has touched it.
+  const activityEdits: ActivityState | null = draft.activities ?? null;
+  const goalAchieved = draft.goalAchieved ?? null;
+  const setGoalAchieved = (value: boolean | null) => patchDraft({ goalAchieved: value });
+  const progressImpact = draft.progressImpact ?? null;
+  const setProgressImpact = (value: number | null) => patchDraft({ progressImpact: value });
+  const enjoyment = draft.enjoyment ?? null;
+  const setEnjoyment = (value: number | null) => patchDraft({ enjoyment: value });
 
   // The time breakdown, the ratings and the extra note are all optional and
   // were most of this page's length, so they sit behind one disclosure.
@@ -161,14 +164,6 @@ export function SessionLogPage({
   // is fetched once the stopped session's track is known — that lives in the
   // browser, so the server could not preload it. A field the user has typed
   // in is never overwritten when the prefill lands.
-  const [handoff, setHandoff] = useState<HandoffDraft>({
-    whatChanged: "",
-    nextAction: "",
-    hours: "",
-  });
-  const [handoffTouched, setHandoffTouched] = useState<Set<keyof HandoffDraft>>(
-    () => new Set(),
-  );
   const [handoffContext, setHandoffContext] = useState<HandoffContext | null>(null);
   const handoffTrackId = ctx.phase === "stopped" ? ctx.trackId : null;
   useEffect(() => {
@@ -181,14 +176,7 @@ export function SessionLogPage({
       cancelled = true;
     };
   }, [handoffTrackId]);
-  const patchHandoff = (patch: Partial<HandoffDraft>) => {
-    setHandoff((prev) => ({ ...prev, ...patch }));
-    setHandoffTouched((prev) => {
-      const next = new Set(prev);
-      (Object.keys(patch) as (keyof HandoffDraft)[]).forEach((k) => next.add(k));
-      return next;
-    });
-  };
+  const patchHandoff = (patch: Partial<HandoffDraft>) => patchDraft(patch);
 
   // Give sessionStorage a tick to hydrate before deciding there's no session
   // (covers a hard reload landing directly on /focus/log).
@@ -227,25 +215,20 @@ export function SessionLogPage({
   // Where the notes typed during the session start out — see
   // `carrySessionNotes`.
   const carried = carrySessionNotes({ notes: ctx.notes, hasTrack: track != null });
+  // Notes typed while the timer ran are carried into the wrap-up rather than
+  // asked for again: into "What changed" when the session was on a song, into
+  // the session note when it was not.
   const handoffDraft: HandoffDraft = {
-    whatChanged: handoffTouched.has("whatChanged")
-      ? handoff.whatChanged
-      : carried.whatChanged,
-    nextAction: handoffTouched.has("nextAction") ? handoff.nextAction : suggestedNext,
-    hours: handoffTouched.has("hours")
-      ? handoff.hours
-      : currentHours == null
-        ? ""
-        : formatHoursNumber(currentHours),
+    whatChanged: draft.whatChanged ?? carried.whatChanged,
+    nextAction: draft.nextAction ?? suggestedNext,
+    hours:
+      draft.hours ?? (currentHours == null ? "" : formatHoursNumber(currentHours)),
   };
 
   // With a song, the session's notes went into the hand-off above; the
   // general note is then a second, optional field and starts empty.
-  const noteValue = noteTouched ? generalNote : carried.note;
-  const changeNote = (value: string) => {
-    setGeneralNote(value);
-    setNoteTouched(true);
-  };
+  const noteValue = draft.note ?? carried.note;
+  const changeNote = (value: string) => patchDraft({ note: value });
 
   const sessionMinutes = Math.round(ctx.accumulatedMs / 60_000);
 
@@ -265,7 +248,7 @@ export function SessionLogPage({
   );
   const activities = activityEdits ?? seededActivities;
   const setActivities = (update: (prev: ActivityState) => ActivityState) =>
-    setActivityEdits((prev) => update(prev ?? seededActivities));
+    patchDraft({ activities: update(activities) });
 
   const totalTracked = useMemo(
     () =>
@@ -283,7 +266,7 @@ export function SessionLogPage({
     setActivities((prev) => ({ ...prev, [key]: { ...prev[key], ...patch } }));
   };
 
-  const resetActivities = () => setActivityEdits(EMPTY_ACTIVITIES);
+  const resetActivities = () => patchDraft({ activities: EMPTY_ACTIVITIES });
 
   // One-tap logging: assign the whole session to a single activity. The grid
   // below stays available for fine-tuning longer sessions.
@@ -388,7 +371,12 @@ export function SessionLogPage({
         // the track's own Back arrow.
         leaveFor(router, pathname, track ? `/tracks/${track.id}` : "/");
       } catch (e) {
-        toast((e as Error).message);
+        // Nothing was saved and the session is still held in this tab, with
+        // everything filled in above — so for a page that is out of date,
+        // the reload it needs costs nothing.
+        toastError(e, {
+          afterReload: "Your session and what you filled in here are kept.",
+        });
       }
     });
   };

@@ -62,7 +62,7 @@ export function SunoExperimentDialog({
   const [change, setChange] = useState("");
   const [avoid, setAvoid] = useState("");
   const [pending, start] = useTransition();
-  const { toast } = useToast();
+  const { toastError } = useToast();
 
   const preview = buildSunoPrompt({
     genre: meta.genre,
@@ -92,7 +92,7 @@ export function SunoExperimentDialog({
         setChange("");
         setAvoid("");
       } catch (e) {
-        toast((e as Error).message);
+        toastError(e);
       }
     });
   };
